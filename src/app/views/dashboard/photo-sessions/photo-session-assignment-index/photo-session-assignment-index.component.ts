@@ -1,3 +1,8 @@
+import { PhotoSectionPurchasesComponent } from '../expenses/photo-section-purchases.component';
+import { PhotoLocationService } from '../locations/photo-location.service';
+import { PhotoLocationCreateComponent } from '../locations/photo-location-create/photo-location-create.component';
+import { PhotoLocationPayload } from '../locations/photo-location.model';
+import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { PhotoExpenseTarget } from '../expenses/photo-expense.model';
@@ -8,10 +13,17 @@ import { PhotoAssignedContact } from '../photo-session.model';
 import { PhotoLocation } from '../locations/photo-location.model';
 import type { PhotoRelatedKind } from '../shared/photo-related-create-dialog/photo-related-create-dialog.component';
 import { PhotoDialogComponent } from '../shared/photo-dialog/photo-dialog.component';
+import { PhotoContactEditComponent } from '../contacts/photo-contact-edit/photo-contact-edit.component';
+import { PhotoContactService } from '../contacts/photo-contact.service';
+import { PhotoContact, PhotoContactPayload } from '../contacts/photo-contact.model';
+import { photoSessionError } from '../photo-session.model';
+import { DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 
 export interface PhotoAssignmentChange { kind: PhotoRelatedKind; ids: number[]; mode: 'attach' | 'detach'; }
 
-@Component({ selector: 'app-photo-session-assignment-index', imports: [CurrencyPipe, NgTemplateOutlet, RouterLink, ImagePreviewComponent, PhotoDialogComponent],
+@Component({ selector: 'app-photo-session-assignment-index', imports: [PhotoSectionPurchasesComponent, DatePipe, PhotoLocationCreateComponent, PhotoContactEditComponent, NgbDropdownModule, CurrencyPipe, NgTemplateOutlet, RouterLink, ImagePreviewComponent, PhotoDialogComponent],
   templateUrl: './photo-session-assignment-index.component.html',
   styleUrls: ['../photo-session.scss', './photo-session-assignment-index.component.scss'],
 })
@@ -20,18 +32,74 @@ export class PhotoSessionAssignmentIndexComponent {
   @Input() contacts: PhotoAssignedContact[] = [];
   @Input() locations: PhotoLocation[] = [];
   @Input() saving = false;
+  @Input() sessionId = 0;
+  totalDialog = false;
+  get purchaseNames(): Record<number, string> { return Object.fromEntries((this.kind === 'location' ? this.locations : this.contacts).map(record => [record.id, record.name])); }
+  openTotal(): void { if (this.sessionId) this.totalDialog = true; }
+  closeTotal(): void { this.totalDialog = false; }
+  openListedPurchase(target: PhotoExpenseTarget): void { this.closeTotal(); this.registerPayment.emit(target); }
   @Input() expenseTotals: Record<string, number> = {};
   @Input() purchaseTotals: Record<string, number> = {};
   @Output() registerPayment = new EventEmitter<PhotoExpenseTarget>();
   @Output() changeAssignment = new EventEmitter<PhotoAssignmentChange>();
   @Output() createRelated = new EventEmitter<PhotoRelatedKind>();
   readonly base = inject(BaseService);
+  private readonly locationApi = inject(PhotoLocationService);
+  editingLocation: PhotoLocation | null = null;
+  private readonly contactApi = inject(PhotoContactService);
+  private readonly destroyRef = inject(DestroyRef);
+  editingId: number | null = null;
+  editingContact: PhotoContact | null = null;
+  editLoading = false; editSaving = false; editError = '';
+  private editVersion = 0;
+  editRecord(id: number): void {
+    if (this.saving || this.editSaving) return;
+    const version = ++this.editVersion;
+    this.editingId = id; this.editingContact = null; this.editingLocation = null; this.editLoading = true; this.editError = '';
+    if (this.kind === 'location') {
+      this.locationApi.show(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: response => { if (version === this.editVersion) { this.editingLocation = response.data; this.editLoading = false; } },
+        error: error => { if (version === this.editVersion) { this.editError = photoSessionError(error); this.editLoading = false; } },
+      });
+      return;
+    }
+    this.contactApi.show(id, this.kind).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => { if (version === this.editVersion) { this.editingContact = response.data; this.editLoading = false; } },
+      error: error => { if (version === this.editVersion) { this.editError = photoSessionError(error); this.editLoading = false; } },
+    });
+  }
+  closeEdit(): void {
+    if (this.editSaving) return;
+    this.editVersion++; this.editingId = null; this.editingContact = null; this.editingLocation = null;
+  }
+  saveContact(payload: PhotoContactPayload): void {
+    if (this.editSaving || !this.editingContact || this.kind === 'location') return;
+    this.editSaving = true; this.editError = '';
+    this.contactApi.saveChanges(this.editingContact.id, { ...payload, kind: this.kind }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        const record = this.contacts.find(contact => contact.id === response.data.id);
+        if (record) Object.assign(record, response.data);
+        this.editSaving = false; this.closeEdit();
+      }, error: error => { this.editSaving = false; this.editError = photoSessionError(error); },
+    });
+  }
+  saveLocation(payload: PhotoLocationPayload): void {
+    if (this.editSaving || !this.editingLocation) return;
+    this.editSaving = true; this.editError = '';
+    this.locationApi.saveChanges(this.editingLocation.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => { const record = this.locations.find(location => location.id === response.data.id); if (record) Object.assign(record, response.data); this.editSaving = false; this.closeEdit(); },
+      error: error => { this.editSaving = false; this.editError = photoSessionError(error); },
+    });
+  }
   pendingRemoval: { id: number; name: string; kind: PhotoRelatedKind } | null = null;
   get title() { return this.kind === 'location' ? 'Locaciones' : this.kind === 'model' ? 'Modelos' : 'Fotógrafos'; }
   get singular() { return this.kind === 'location' ? 'locación' : this.kind === 'model' ? 'modelo' : 'fotógrafo'; }
   get icon() { return this.kind === 'location' ? 'fa-location-dot' : this.kind === 'model' ? 'fa-user' : 'fa-camera'; }
   get path() { return this.kind === 'location' ? 'locations' : this.kind === 'model' ? 'models' : 'photographers'; }
   get assignedIds() { return this.kind === 'location' ? this.locations.map(item => item.id) : this.contacts.map(item => item.id); }
+  get totalAssignedExpenses(): number {
+    return Object.entries(this.purchaseTotals).filter(([key]) => key.startsWith(this.kind + ':')).reduce((cents, [, amount]) => cents + Math.round((Number(amount) || 0) * 100), 0) / 100;
+  }
   remove(id: number): void {
     if (this.saving) return;
     const record = (this.kind === 'location' ? this.locations : this.contacts).find(item => item.id === id);

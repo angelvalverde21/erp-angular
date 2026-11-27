@@ -47,7 +47,7 @@ export class PurchaseCreateComponent implements OnInit, OnDestroy {
     this.form = this.fb.group({
       purchase_start: [today], purchase_end: [null],
       purchaseable_type: [this.purchaseable_type], purchaseable_id: [this.purchaseable_id],
-      observations: [''], supplier_id: [this.supplier_id || null, this.photoSource && !this.photoSource.recipient_name ? Validators.required : []], supplier_address_id: [null], gateway_id: [2, Validators.required],
+      observations: [''], supplier_id: [this.supplier_id || null, this.photoSource && this.photoSource.kind !== 'general' && !this.photoSource.recipient_name ? Validators.required : []], supplier_address_id: [null], gateway_id: [2, Validators.required],
       ...(this.photoSource ? { photo_source_kind: [this.photoSource.kind], photo_source_id: [this.photoSource.id] } : {}),
       ...(this.productionSections.length || sectionId ? { production_stage_id: [sectionId, this.productionSections.length ? Validators.required : []] } : {}),
       delivery: createDeliveryForm(this.fb, false),

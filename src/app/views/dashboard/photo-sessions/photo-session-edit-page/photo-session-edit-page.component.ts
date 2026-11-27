@@ -7,7 +7,6 @@ import { catchError, combineLatest, EMPTY, finalize, forkJoin, startWith, Subjec
 import { PhotoSessionService } from '../photo-session.service';
 import { PhotoSession, PhotoSessionOptions, PhotoSessionPayload, photoSessionError } from '../photo-session.model';
 import { PhotoSessionEditComponent } from '../photo-session-edit/photo-session-edit.component';
-import { PhotoSessionDetailsComponent } from '../photo-session-details/photo-session-details.component';
 import { PhotoSessionAssetIndexComponent } from '../photo-session-asset-index/photo-session-asset-index.component';
 import { PhotoSessionUploadDialogComponent } from '../photo-session-upload-dialog/photo-session-upload-dialog.component';
 import { PhotoSessionWorkspaceComponent } from '../photo-session-workspace/photo-session-workspace.component';
@@ -16,7 +15,7 @@ import type { PhotoRelatedKind } from '../shared/photo-related-create-dialog/pho
 import type { PhotoAssignmentChange } from '../photo-session-assignment-index/photo-session-assignment-index.component';
 
 @Component({
-  selector: 'app-photo-session-edit-page', imports: [DatePipe, PhotoSectionHeaderComponent, RouterLink, PhotoSessionDetailsComponent, PhotoSessionEditComponent, PhotoSessionAssetIndexComponent, PhotoSessionUploadDialogComponent, PhotoSessionWorkspaceComponent, PhotoRelatedCreateComponent],
+  selector: 'app-photo-session-edit-page', imports: [DatePipe, PhotoSectionHeaderComponent, RouterLink, PhotoSessionEditComponent, PhotoSessionAssetIndexComponent, PhotoSessionUploadDialogComponent, PhotoSessionWorkspaceComponent, PhotoRelatedCreateComponent],
   templateUrl: './photo-session-edit-page.component.html', styleUrls: ['../photo-session.scss', './photo-session-edit-page.component.scss'],
 })
 export class PhotoSessionEditPageComponent implements OnInit {

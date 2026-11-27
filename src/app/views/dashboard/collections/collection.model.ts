@@ -17,10 +17,13 @@ export interface CollectionProcess {
   source_id: number | null; owner_type: string; owner_id: number; status: string; progress: number | null;
   starts_on: string | null; due_on: string | null; notes: string | null; purchases_amount: number; paid: number;
   source_created_at?: string | null; created_at?: string | null;
+  manufacture_type?: 'order' | 'production' | null;
+  planned_expense?: number | null; realized_expense?: number; pending_expense?: number; expense_estimate?: number | null;
   purchases: any[]; stages: any[]; products_count?: number;
   responsible_id?: number | null; responsible?: { id: number; name: string } | null;
 }
 export interface CollectionSummary {
+  planned_expense?: number | null; planned_expense_missing?: number; realized_expense?: number; pending_expense?: number;
   processes: number; completed: number; overdue: number; planned_units: number; received_units: number; attributed_units: number;
   purchases: number; paid: number; pending_payment: number; sales: number; collected: number;
   cash_balance: number; remaining_recovery: number; recovery_percent: number | null;

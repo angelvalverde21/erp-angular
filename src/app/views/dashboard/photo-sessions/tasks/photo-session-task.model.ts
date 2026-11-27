@@ -19,7 +19,7 @@ export interface PhotoTaskEvent {
 }
 export const PHOTO_TASK_STATUSES: { value: PhotoTaskStatus; label: string; icon: string }[] = [
   { value: 'pending', label: 'Pendiente', icon: 'fa-regular fa-clock' },
-  { value: 'in_progress', label: 'En curso', icon: 'fa-solid fa-spinner' },
+  { value: 'in_progress', label: 'En proceso', icon: 'fa-solid fa-spinner' },
   { value: 'blocked', label: 'Bloqueada', icon: 'fa-solid fa-triangle-exclamation' },
   { value: 'completed', label: 'Completada', icon: 'fa-solid fa-check' },
 ];

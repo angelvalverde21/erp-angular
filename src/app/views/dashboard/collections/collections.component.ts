@@ -8,10 +8,11 @@ import { BaseService } from '../../base.service';
 import { CollectionService } from './collection.service';
 import { CollectionRecord, CollectionProcess, CollectionWorkspace, CollectionManufactureVariant, CollectionInventoryReview } from './collection.model';
 import { PurchaseIndexComponent } from '../purchases/purchase-index/purchase-index.component';
+import { PhotoExpenseSummaryComponent } from '../photo-sessions/expenses/photo-expense-summary.component';
 import { todayInLima } from '@shared/components/delivery-tracking/delivery-tracking.model';
 
 @Component({
-  selector: 'app-collections', standalone: true, imports: [FormsModule, NgbDropdownModule, RouterLink, CurrencyPipe, DatePipe, PurchaseIndexComponent],
+  selector: 'app-collections', standalone: true, imports: [PhotoExpenseSummaryComponent, FormsModule, NgbDropdownModule, RouterLink, CurrencyPipe, DatePipe, PurchaseIndexComponent],
   templateUrl: './collections.component.html', styleUrl: './collections.component.scss',
 })
 export class CollectionsComponent implements OnInit, OnDestroy {
@@ -103,6 +104,34 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   readonly today = todayInLima();
   collections: CollectionRecord[] = [];
   workspace: CollectionWorkspace | null = null;
+  readonly expenseGroups = [
+    { kind: 'production', label: 'Gastos de producción', icon: 'fa-industry' },
+    { kind: 'order', label: 'Gastos de órdenes de compra', icon: 'fa-clipboard-list' },
+    { kind: 'photo_session', label: 'Gastos de sesiones fotográficas', icon: 'fa-camera' },
+  ];
+  get groupedExpenseTotals(): Record<string, number> {
+    return Object.fromEntries(this.expenseGroups.map(group => [group.kind + ':total',
+      (this.workspace?.processes || []).filter(process => (process.manufacture_type || process.kind) === group.kind)
+        .reduce((cents, process) => cents + Math.round(Number(process.realized_expense ?? process.purchases_amount ?? 0) * 100), 0) / 100]));
+  }
+  get groupedPlannedExpenses(): Record<string, number> {
+    return Object.fromEntries(this.expenseGroups.map(group => {
+      const processes = this.processes.filter(process => (process.manufacture_type || process.kind) === group.kind);
+      return [group.kind + ':total', processes.reduce((cents, process) => cents + Math.round(this.processPlannedExpense(process) * 100), 0) / 100];
+    }));
+  }
+  processPlannedExpense(process: CollectionProcess): number { return Math.max(Number(process.planned_expense || 0), Number(process.realized_expense ?? process.purchases_amount ?? 0)); }
+  get sortedPurchases(): any[] {
+    return [...(this.workspace?.purchases || [])].sort((a, b) =>
+      this.purchaseTimestamp(b.purchase_start || b.created_at) - this.purchaseTimestamp(a.purchase_start || a.created_at)
+      || this.purchaseTimestamp(b.created_at) - this.purchaseTimestamp(a.created_at)
+      || Number(String(b.id).replace(/^payment-/, '')) - Number(String(a.id).replace(/^payment-/, '')));
+  }
+  private purchaseTimestamp(value: string | null | undefined): number {
+    if (!value) return 0;
+    const timestamp = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + 'T00:00:00-05:00' : value);
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  }
   get recoveryProgress(): number {
     return Math.min(100, Math.max(0, this.workspace?.overview.recovery_percent ?? 0));
   }
@@ -248,6 +277,7 @@ export class CollectionsComponent implements OnInit, OnDestroy {
       if (!changedCollection && this.workspace && this.view === 'products' && !this.manufacturing.length) this.view = 'processes';
       this.purchaseProcess = null;
       if (changedCollection) { this.clearProcessSearch(); this.productSearchChanged(''); this.selectedInventoryVariantIds.clear(); this.inventoryPercentage = 100; void this.load(); }
+      else if (this.collectionId && this.view === 'purchases' && previousView !== 'purchases') { void this.load(); }
     });
   }
   async load(): Promise<void> {

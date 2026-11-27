@@ -13,7 +13,7 @@
         <div class="record-copy contact-details">
           @if (contact.phone) { <div class="record-field"><span class="field-label">Teléfono</span><span class="field-value"><i class="fa-solid fa-phone" aria-hidden="true"></i>{{ contact.phone }}</span></div> }
           @if (contact.email) { <div class="record-field"><span class="field-label">Correo</span><span class="field-value">{{ contact.email }}</span></div> }
-          <div class="record-paid-total"><span>Total pagado</span><button type="button" class="paid-amount history-action" [attr.aria-label]="'Ver gastos de ' + contact.name" (click)="registerPayment.emit({ kind: kind, id: contact.id, name: contact.name, history: true })">{{ (expenseTotals[kind + ':' + contact.id] || 0) | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</button></div>
+          <div class="record-paid-total"><span>Total de gastos</span><button type="button" class="paid-amount history-action" [attr.aria-label]="'Ver gastos de ' + contact.name" (click)="registerPayment.emit({ kind: kind, id: contact.id, name: contact.name, history: true })">{{ (purchaseTotals[kind + ':' + contact.id] || 0) | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</button></div>
         </div>
 
       </article>
@@ -35,20 +35,42 @@
             <div class="record-field"><span class="field-label">Contacto</span>@if (location.contact_name) { <span class="field-value">{{ location.contact_name }}</span> }@if (location.phone) { <span class="field-value"><i class="fa-solid fa-phone" aria-hidden="true"></i>{{ location.phone }}</span> }@if (location.email) { <span class="field-value">{{ location.email }}</span> }</div>
           }
           @if (mapUrl(location); as url) { <a class="map-link" [href]="url" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>Ver en Google Maps</a> }
-          <div class="record-paid-total"><span>Total pagado</span><button type="button" class="paid-amount history-action" [attr.aria-label]="'Ver gastos de ' + location.name" (click)="registerPayment.emit({ kind: kind, id: location.id, name: location.name, history: true })">{{ (expenseTotals[kind + ':' + location.id] || 0) | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</button></div>
+          <div class="record-paid-total"><span>Total de gastos</span><button type="button" class="paid-amount history-action" [attr.aria-label]="'Ver gastos de ' + location.name" (click)="registerPayment.emit({ kind: kind, id: location.id, name: location.name, history: true })">{{ (purchaseTotals[kind + ':' + location.id] || 0) | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</button></div>
         </div>
 
       </article>
     }</div>
   }
+  @if (assignedIds.length >= 2) { <footer class="assignment-expense-total"><span><i class="fa-solid fa-receipt" aria-hidden="true"></i>Total de gastos · {{ title }}</span><button type="button" class="section-total-button" (click)="openTotal()" [attr.aria-label]="'Ver todas las compras de ' + title">{{ totalAssignedExpenses | currency:'PEN':'symbol':'1.2-2':'es-PE' }}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></footer> }
 </section>
 
 <ng-template #expenseActions let-record>
-  <div class="record-expense-actions"><button type="button" class="record-action-button payment-action" [disabled]="saving" (click)="registerPayment.emit({ kind: kind, id: record.id, name: record.name })"><i class="fa-solid fa-plus" aria-hidden="true"></i>Agregar gastos</button><button type="button" class="record-action-button delete-action" [disabled]="saving" (click)="remove(record.id)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Eliminar</button></div>
+  <div class="record-expense-actions" ngbDropdown #menu="ngbDropdown" container="body" [placement]="['bottom-end', 'top-end']">
+    <button type="button" class="record-action-button record-more" ngbDropdownToggle [id]="'record-menu-' + kind + '-' + record.id" [attr.aria-label]="'Acciones de ' + record.name"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+    <div ngbDropdownMenu class="record-actions-menu" [attr.aria-labelledby]="'record-menu-' + kind + '-' + record.id">
+      <button type="button" ngbDropdownItem class="edit-action" [disabled]="saving" (click)="menu.close(); editRecord(record.id)"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar</button>
+      <button type="button" ngbDropdownItem class="add-expense-action" [disabled]="saving" (click)="menu.close(); registerPayment.emit({ kind: kind, id: record.id, name: record.name })"><i class="fa-solid fa-plus" aria-hidden="true"></i>Agregar gastos</button>
+      <div class="dropdown-divider"></div>
+      <button type="button" ngbDropdownItem class="delete-action" [disabled]="saving" (click)="menu.close(); remove(record.id)"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Eliminar</button>
+    </div>
+  </div>
 </ng-template>
 @if (pendingRemoval; as record) {
   <app-photo-dialog style="--photo-dialog-width: 540px" title="Eliminar de la sesión" icon="fa-trash-can" [autoOpen]="true" [closeDisabled]="saving" (closed)="pendingRemoval = null">
     <div class="removal-copy"><p>¿Quieres eliminar a <strong>{{ record.name }}</strong> de esta sesión?</p><p>La ficha del directorio y sus gastos registrados se conservarán.</p></div>
     <div photoDialogFooter class="removal-actions"><button type="button" class="record-action-button" [disabled]="saving" (click)="pendingRemoval = null">Cancelar</button><button type="button" class="record-action-button confirm-delete" [disabled]="saving" (click)="confirmRemoval()"><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Eliminar de la sesión</button></div>
   </app-photo-dialog>
+}
+
+@if (editingId; as id) {
+  <app-photo-dialog [title]="'Editar ' + singular" [icon]="icon" [autoOpen]="true" [closeDisabled]="editSaving" (closed)="closeEdit()">
+    @if (editLoading) { <p role="status">Cargando ficha…</p> }
+    @if (editError) { <div class="error" role="alert">{{ editError }}@if (!editingContact && !editingLocation) { <button type="button" class="button" (click)="editRecord(id)">Reintentar</button> }</div> }
+    @if (editingLocation; as location) { <app-photo-location-create [location]="location" [editing]="true" [saving]="editSaving" (save)="saveLocation($event)" /> }
+    @if (editingContact; as contact) { <app-photo-contact-edit [kind]="kind === 'model' ? 'model' : 'photographer'" [contact]="contact" [saving]="editSaving" (save)="saveContact($event)" /> }
+  </app-photo-dialog>
+}
+
+@if (totalDialog) {
+  <app-photo-section-purchases [sessionId]="sessionId" [kind]="kind" [title]="title" [names]="purchaseNames" (closed)="closeTotal()" (select)="openListedPurchase($event)" />
 }

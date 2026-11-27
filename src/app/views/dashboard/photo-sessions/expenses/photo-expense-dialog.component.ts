@@ -23,6 +23,20 @@ export class PhotoExpenseDialogComponent implements OnInit, AfterViewInit, OnDes
   private modal?: NgbModalRef;
   context: PhotoExpenseContext | null = null;
   loading = false; error = '';
+  createdNotice = '';
+  get visiblePurchases(): any[] { return (this.context?.purchases || []).filter(purchase => !this.target.purchaseId || purchase.id === this.target.purchaseId); }
+  get visibleTotal(): number {
+    return this.visiblePurchases.reduce((sum, purchase) => sum + (purchase.items || []).reduce((cents: number, item: any) => cents + Math.round(Number(item.quantity) * Number(item.price) * 100), 0), 0) / 100;
+  }
+  get visiblePaid(): number {
+    if (!this.target.purchaseId) return this.context?.total_paid || 0;
+    return this.visiblePurchases.reduce((sum, purchase) => sum + (purchase.payments || []).filter((payment: any) => payment.status === 'paid').reduce((cents: number, payment: any) => cents + Math.round(Number(payment.amount) * 100) * (payment.direction === 'in' ? -1 : 1), 0), 0) / 100;
+  }
+  purchaseCreated(): void {
+    this.target = { ...this.target, history: true };
+    this.createdNotice = 'Gasto registrado. Aquí puedes revisarlo y registrar su pago.';
+    this.load();
+  }
   ngOnInit(): void { this.load(); }
   ngAfterViewInit(): void {
     this.modal = this.modals.open(this.content, { size: 'xl', scrollable: true, centered: true, backdrop: 'static', keyboard: false });

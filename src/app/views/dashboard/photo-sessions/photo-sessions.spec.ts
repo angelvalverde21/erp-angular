@@ -1,8 +1,11 @@
+import { Component } from '@angular/core';
 import { PhotoPaymentTreeComponent } from './expenses/photo-payment-tree.component';
 import { BaseService } from '../../base.service';
 import { PhotoSectionHeaderComponent } from './shared/photo-section-header.component';
 import { PhotoSessionWorkspaceComponent } from './photo-session-workspace/photo-session-workspace.component';
 import { PhotoExpenseDialogComponent } from './expenses/photo-expense-dialog.component';
+import { PurchaseIndexComponent } from '../purchases/purchase-index/purchase-index.component';
+import { PhotoExpenseSummaryComponent } from './expenses/photo-expense-summary.component';
 import { PhotoExpenseService } from './expenses/photo-expense.service';
 import { PurchaseCreateComponent } from '../purchases/purchase-create/purchase-create.component';
 import { PurchaseService } from '../purchases/purchase.service';
@@ -79,10 +82,10 @@ describe('Photo sessions', () => {
     districts = jasmine.createSpyObj('DistrictService', ['get', 'searchText']);
     districts.get.and.returnValue(of({ data: { id: 150122, name: 'Miraflores', province: { name: 'Lima', department: { name: 'Lima' } } } }));
     districts.searchText.and.returnValue(of([]));
-    tasks = jasmine.createSpyObj('PhotoSessionTaskService', ['list', 'createTask', 'editTask', 'changeStatus', 'events']);
+    tasks = jasmine.createSpyObj('PhotoSessionTaskService', ['list', 'createTask', 'editTask', 'changeStatus', 'events', 'deleteTask']);
     tasks.list.and.returnValue(of({ data: [], total: 0, current_page: 1, last_page: 1, can_manage: false, assignees: [], summary: EMPTY_TASK_SUMMARY }));
     tasks.events.and.returnValue(of({ data: [] }));
-    expenses = jasmine.createSpyObj('PhotoExpenseService', ['context']);
+    expenses = jasmine.createSpyObj('PhotoExpenseService', ['context', 'sectionContext']);
     expenses.context.and.returnValue(of({ data: { source: { kind: 'photographer', id: 10, name: 'Jon', recipient_name: 'Jon' }, purchases: [], legacy_expenses: [], total_paid: 0, total_purchases: 0 } }));
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: UnitService, useValue: { options: () => of({ data: [{ id: 1, name: 'Unidad(s)' }, { id: 9, name: 'Hora(s)' }] }) } }, { provide: PhotoExpenseService, useValue: expenses }, { provide: GatewayService, useValue: { index: () => of({ data: [{ id: 1, name: 'cash', title: 'Efectivo' }] }) } }, { provide: BaseService, useValue: { store: 'sorelle' } }, { provide: PhotoSessionService, useValue: service }, { provide: PhotoContactService, useValue: contacts }, { provide: ImageService, useValue: images }, { provide: PhotoLocationService, useValue: locations }, { provide: DistrictService, useValue: districts }, { provide: PhotoSessionTaskService, useValue: tasks },
       { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ photo_session_id: '3' })), snapshot: { queryParams: {}, params: {}, data: {}, url: [] } } },
@@ -101,7 +104,7 @@ describe('Photo sessions', () => {
     fixture.componentRef.setInput('session', { ...session, photographers: [{ id: 10, name: 'Fotógrafa asignada' }, { id: 11, name: 'Segundo fotógrafo' }], models: [{ id: 20, name: 'Modelo asignada', active: true }], locations: [{ id: 30, name: 'Estudio asignado', address: { primary: 'Calle de prueba' } }, { id: 31, name: 'Segunda locación' }] });
     fixture.detectChanges();
     const buttons = fixture.nativeElement.querySelectorAll('.session-navigation button');
-    expect(buttons.length).toBe(6);
+    expect(buttons.length).toBe(7);
     expect(fixture.componentInstance.count('models')).toBe(1);
     const panel = fixture.nativeElement.querySelector('#session-models') as HTMLElement;
     expect(panel.hidden).toBeTrue();
@@ -126,8 +129,8 @@ describe('Photo sessions', () => {
     fixture.componentRef.setInput('session', { ...session, photographers: [{ id: 10, name: 'Jon', phone: '900000001' }] }); fixture.detectChanges();
     fixture.componentInstance.goTo('photographers'); fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('#session-photographers .record-expense-actions') as HTMLElement;
-    const button = actions.querySelector('.payment-action') as HTMLButtonElement;
-    expect(actions.querySelectorAll('.record-action-button').length).toBe(2);
+    (actions.querySelector('.record-more') as HTMLButtonElement).click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const button = document.body.querySelector('.record-actions-menu.show .add-expense-action') as HTMLButtonElement;
     expect(button.textContent).toContain('Agregar gastos'); button.click(); fixture.detectChanges(); await fixture.whenStable();
     const node = document.querySelector('app-purchase-create')!;
     const form = getDebugNode(node)!.injector.get(PurchaseCreateComponent);
@@ -142,6 +145,21 @@ describe('Photo sessions', () => {
     form.create();
     expect(store).toHaveBeenCalledTimes(1);
     expect(store.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ photo_source_kind: 'photographer', photo_source_id: 10, purchaseable_type: 'photo_session', purchaseable_id: 3 }));
+    fixture.destroy();
+  });
+  it('registers a general expense without an optional supplier', () => {
+    const store = jasmine.createSpy('store').and.returnValue(of({ data: { id: 500 } }));
+    TestBed.overrideProvider(PurchaseService, { useValue: { store } });
+    TestBed.overrideProvider(SupplierService, { useValue: { index: () => of({ data: [] }) } });
+    TestBed.overrideProvider(SupplierAddressService, { useValue: { addresses: () => of({ data: [] }) } });
+    const fixture = TestBed.createComponent(PurchaseCreateComponent);
+    fixture.componentRef.setInput('photoSource', { kind: 'general', id: 3, name: 'Otros gastos', recipient_name: null });
+    fixture.componentRef.setInput('purchaseable_type', 'photo_session'); fixture.componentRef.setInput('purchaseable_id', 3); fixture.detectChanges();
+    const form = fixture.componentInstance;
+    form.purchase_items.at(0).patchValue({ name: 'Taxi', quantity: 1, price: 25 });
+    expect(form.form.get('supplier_id')?.valid).toBeTrue();
+    form.create();
+    expect(store).toHaveBeenCalledWith(jasmine.objectContaining({ supplier_id: null, photo_source_kind: 'general', photo_source_id: 3 }));
     fixture.destroy();
   });
   it('requires the supplier for a task purchase and preserves its concepts after a failed save', () => {
@@ -182,8 +200,9 @@ describe('Photo sessions', () => {
     const library = libraryPanel.querySelector('app-photo-session-asset-index');
     expect(library).not.toBeNull(); expect(libraryPanel.hidden).toBeTrue();
     expect(panel.querySelector('app-photo-session-asset-index')).toBeNull();
-    expect(panel.hidden).toBeFalse(); expect(panel.textContent).toContain('Responsable único');
-    expect(panel.querySelector('app-photo-session-details')).not.toBeNull();
+    expect(panel.hidden).toBeFalse(); expect(panel.textContent).toContain('Resumen de gastos');
+    expect(panel.querySelector('app-photo-session-details')).toBeNull();
+    expect(panel.querySelector('app-photo-expense-summary')).not.toBeNull();
     fixture.componentInstance.toggleDetailsEdit(); fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(PhotoSessionDashboardComponent))).toBeNull();
     const form = fixture.debugElement.query(By.directive(PhotoSessionCreateComponent)).componentInstance as PhotoSessionCreateComponent;
@@ -281,6 +300,132 @@ describe('Photo sessions', () => {
     service.assets.and.returnValue(of({ data: [], total: 14, current_page: 1, last_page: 1 }));
     fixture.componentInstance.refreshAfterUpload(); expect(total.calls.mostRecent().args).toEqual([14]); fixture.destroy();
   });
+  it('edits the photographer in a modal and keeps changes after a failed save', () => {
+    const contact = { id: 10, kind: 'photographer' as const, name: 'Jon', phone: '900000001', email: null, instagram: null, portfolio_url: null, company: null, notes: null, active: true };
+    contacts.show.and.returnValue(of({ data: contact }));
+    const failed = new Subject<any>(); contacts.saveChanges.and.returnValue(failed);
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
+    fixture.componentRef.setInput('kind', 'photographer'); fixture.componentRef.setInput('contacts', [{ ...contact }]); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.edit-action') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(contacts.show).toHaveBeenCalledWith(10, 'photographer');
+    expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeTrue();
+    const form = fixture.debugElement.query(By.directive(PhotoContactCreateComponent)).componentInstance as PhotoContactCreateComponent;
+    expect(form.form.controls.phone.value).toBe('900000001');
+    form.form.controls.name.setValue('Jon actualizado'); form.submit(); fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.close-dialog') as HTMLButtonElement).disabled).toBeTrue();
+    failed.error({ error: { message: 'No se pudo guardar' } }); fixture.detectChanges();
+    expect(form.form.controls.name.value).toBe('Jon actualizado');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('No se pudo guardar');
+    contacts.saveChanges.and.returnValue(of({ data: { ...contact, name: 'Jon actualizado' } }));
+    form.submit(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.record-name').textContent).toContain('Jon actualizado');
+    expect(navigate).not.toHaveBeenCalled(); fixture.destroy();
+  });
+  for (const kind of ['model', 'location'] as const) it(`edits a ${kind} in a modal and updates its assigned record`, () => {
+    const record: any = { id: 11, kind, name: 'Ficha original', active: true, phone: '900000001', email: null, instagram: null, portfolio_url: null, company: null, notes: null,
+      type: 'studio', rate: null, rate_unit: 'hour', address: { primary: 'Av. Principal 123', district_id: null }, contact_name: null, reference_url: null };
+    if (kind === 'location') { locations.show.and.returnValue(of({ data: record })); locations.saveChanges.and.returnValue(of({ data: { ...record, name: 'Ficha actualizada' } })); }
+    else { contacts.show.and.returnValue(of({ data: record })); contacts.saveChanges.and.returnValue(of({ data: { ...record, name: 'Ficha actualizada' } })); }
+    const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
+    fixture.componentRef.setInput('kind', kind); fixture.componentRef.setInput(kind === 'location' ? 'locations' : 'contacts', [record]); fixture.detectChanges();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    (fixture.nativeElement.querySelector('.edit-action') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeTrue();
+    if (kind === 'location') {
+      const editor = fixture.debugElement.query(By.directive(PhotoLocationCreateComponent)).componentInstance as PhotoLocationCreateComponent;
+      expect(editor.form.controls.address.controls.primary.value).toBe('Av. Principal 123'); editor.form.controls.name.setValue('Ficha actualizada'); editor.submit();
+      expect(locations.saveChanges).toHaveBeenCalledWith(11, jasmine.objectContaining({ name: 'Ficha actualizada', address: jasmine.objectContaining({ primary: 'Av. Principal 123' }) }));
+    } else {
+      const editor = fixture.debugElement.query(By.directive(PhotoContactCreateComponent)).componentInstance as PhotoContactCreateComponent;
+      editor.form.controls.name.setValue('Ficha actualizada'); editor.submit();
+      expect(contacts.saveChanges).toHaveBeenCalledWith(11, jasmine.objectContaining({ kind: 'model', name: 'Ficha actualizada' }));
+    }
+    fixture.detectChanges(); expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.record-name').textContent).toContain('Ficha actualizada'); expect(navigate).not.toHaveBeenCalled(); fixture.destroy();
+  });
+  for (const kind of ['photographer', 'model', 'location'] as const) it(`totals only the assigned ${kind} expenses when at least two records exist`, () => {
+    const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
+    fixture.componentRef.setInput('kind', kind);
+    fixture.componentRef.setInput(kind === 'location' ? 'locations' : 'contacts', [{ id: 1, name: 'Primero' }]);
+    fixture.componentRef.setInput('purchaseTotals', { [kind + ':1']: 510, [kind + ':2']: 450, ['task:99']: 900 }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.assignment-expense-total')).toBeNull();
+    fixture.componentRef.setInput(kind === 'location' ? 'locations' : 'contacts', [{ id: 1, name: 'Primero' }, { id: 2, name: 'Segundo' }]); fixture.detectChanges();
+    expect(fixture.componentInstance.totalAssignedExpenses).toBe(960);
+    expect(fixture.nativeElement.querySelector('.assignment-expense-total').textContent).toContain('960.00');
+    fixture.componentRef.setInput('purchaseTotals', { [kind + ':1']: 500, [kind + ':2']: 450 }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.assignment-expense-total').textContent).toContain('950.00'); fixture.destroy();
+  });
+  it('opens the section total as a table containing only its assigned purchases', () => {
+    expenses.sectionContext.and.returnValue(of({ data: {
+      source: { kind: 'model' }, purchases: [1, 2].map(id => ({ id: id + 100, photo_source_id: id, items: [{ name: 'Servicio ' + (id === 1 ? 'Primero' : 'Segundo'), quantity: 2, price: 50 }], payments: [] })),
+      legacy_expenses: [], total_paid: 0, total_purchases: 200,
+    } } as any));
+    const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
+    fixture.componentRef.setInput('kind', 'model'); fixture.componentRef.setInput('sessionId', 3);
+    fixture.componentRef.setInput('contacts', [{ id: 1, name: 'Primero' }, { id: 2, name: 'Segundo' }]); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.section-total-button') as HTMLButtonElement).click(); fixture.detectChanges();
+    const table = fixture.nativeElement.querySelector('.section-purchases-table');
+    expect(table.querySelectorAll('tbody tr').length).toBe(2);
+    expect(table.textContent).toContain('Servicio Primero'); expect(table.textContent).toContain('Servicio Segundo');
+    expect(table.querySelector('tfoot').textContent).toContain('200.00');
+    expect(expenses.sectionContext).toHaveBeenCalledOnceWith(3, 'model');
+    const selected = spyOn(fixture.componentInstance.registerPayment, 'emit');
+    (table.querySelector('tbody button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(selected).toHaveBeenCalledWith({ kind: 'model', id: 1, name: 'Primero', history: true, purchaseId: 101 });
+    expect(fixture.componentInstance.totalDialog).toBeFalse(); fixture.destroy();
+  });
+  it('opens all task purchases from the footer regardless of the visible task page', () => {
+    tasks.list.and.returnValue(of({ data: [], total: 30, current_page: 2, last_page: 2, can_manage: true, assignees: [], summary: { ...EMPTY_TASK_SUMMARY, total: 30 } }));
+    expenses.sectionContext.and.returnValue(of({ data: { purchases: [{ id: 190, photo_source_id: 70, photo_recipient_name: 'Proveedor', items: [{ name: 'Servicio fuera de la página', quantity: 1, price: 220 }], payments: [] }], total_purchases: 220, total_paid: 0 } } as any));
+    const fixture = TestBed.createComponent(PhotoSessionTaskIndexComponent);
+    fixture.componentRef.setInput('sessionId', 3); fixture.componentRef.setInput('purchaseTotals', { 'task:70': 220, 'model:1': 500 }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.task-expense-total').textContent).toContain('220.00');
+    (fixture.nativeElement.querySelector('.section-total-button') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(expenses.sectionContext).toHaveBeenCalledOnceWith(3, 'task');
+    expect(fixture.nativeElement.querySelector('.section-purchases-table').textContent).toContain('Servicio fuera de la página'); fixture.destroy();
+  });
+  it('shows only the selected purchase and its own totals in the purchase detail', () => {
+    const fixture = TestBed.createComponent(PhotoExpenseDialogComponent);
+    fixture.componentRef.setInput('sessionId', 3);
+    fixture.componentRef.setInput('target', { kind: 'model', id: 1, name: 'Modelo', history: true, purchaseId: 170 });
+    fixture.componentInstance.context = { source: { kind: 'model', id: 1, name: 'Modelo', recipient_name: 'Modelo' }, legacy_expenses: [], total_purchases: 1600, total_paid: 800,
+      purchases: [{ id: 171, items: [{ quantity: 4, price: 200 }], payments: [] }, { id: 170, items: [{ quantity: 4, price: 200 }], payments: [{ amount: 800, status: 'paid', direction: 'out' }] }] };
+    expect(fixture.componentInstance.visiblePurchases.map(purchase => purchase.id)).toEqual([170]);
+    expect(fixture.componentInstance.visibleTotal).toBe(800); expect(fixture.componentInstance.visiblePaid).toBe(800); fixture.destroy();
+  });
+  it('opens general expenses with its own purchase source and updates the session totals', async () => {
+    expenses.context.and.returnValue(of({ data: { source: { kind: 'general', id: 3, name: 'Gastos generales', recipient_name: null }, purchases: [{ id: 300, items: [{ id: 1, name: 'Transporte', quantity: 2, price: 40 }], payments: [] }], legacy_expenses: [], total_paid: 0, total_purchases: 80 } }));
+    const fixture = TestBed.createComponent(PhotoSessionWorkspaceComponent);
+    fixture.componentRef.setInput('session', { ...session, purchase_totals: { 'model:1': 200 }, expense_totals: {} }); fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#session-nav-general') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(expenses.context).toHaveBeenCalledWith(3, { kind: 'general', id: 3, name: 'Gastos generales' });
+    const index = fixture.debugElement.query(By.directive(PurchaseIndexComponent)).componentInstance as PurchaseIndexComponent;
+    expect(index.photoSource?.kind).toBe('general'); expect(index.purchaseable_id).toBe(3); expect(index.purchases[0].items[0].name).toBe('Transporte');
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.componentInstance.totalPurchases).toBe(280);
+    fixture.destroy();
+  });
+  it('recalculates selected expense sections without changing their recorded purchases', () => {
+    const totals = { 'task:1': 25.15, 'photographer:10': 800, 'model:1': 510, 'model:2': 450, 'general:3': 10.10 };
+    const fixture = TestBed.createComponent(PhotoExpenseSummaryComponent);
+    fixture.componentRef.setInput('purchaseTotals', totals); fixture.componentRef.setInput('expenseTotals', { 'photographer:10': 200, 'model:1': 100 }); fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.selectedTotal(totals)).toBe(1795.25);
+    const model = fixture.nativeElement.querySelector('#summary-model') as HTMLInputElement;
+    model.click(); fixture.detectChanges();
+    expect(component.selectedTotal(totals)).toBe(835.25);
+    expect(component.selectedTotal(component.expenseTotals)).toBe(200);
+    const all = fixture.nativeElement.querySelector('thead input') as HTMLInputElement;
+    expect(all.indeterminate).toBeTrue();
+    fixture.componentRef.setInput('purchaseTotals', { ...totals, 'task:2': 50 }); fixture.detectChanges();
+    expect(component.selectedTotal(component.purchaseTotals)).toBe(885.25); expect(component.selected.has('model')).toBeFalse();
+    all.click(); fixture.detectChanges(); expect(component.allSelected).toBeTrue();
+    all.click(); fixture.detectChanges(); expect(component.selectedTotal(totals)).toBe(0);
+    expect(totals['model:1']).toBe(510); expect(component.selectedTotal(component.expenseTotals)).toBe(0);
+    fixture.destroy();
+  });
   it('detaches only the session link after confirmation', () => {
     const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
     fixture.componentRef.setInput('kind', 'photographer'); fixture.componentRef.setInput('contacts', [{ id: 10, name: 'Asignado' }]); fixture.detectChanges();
@@ -288,19 +433,21 @@ describe('Photo sessions', () => {
     fixture.componentInstance.remove(10); expect(change).not.toHaveBeenCalled();
     fixture.componentInstance.confirmRemoval(); expect(change).toHaveBeenCalledWith({ kind: 'photographer', ids: [10], mode: 'detach' }); fixture.destroy();
   });
-  for (const kind of ['photographer', 'model', 'location'] as const) it(`links the ${kind} name and paid total and confirms removal`, () => {
+  for (const kind of ['photographer', 'model', 'location'] as const) it(`links the ${kind} name and paid total and confirms removal`, async () => {
     const fixture = TestBed.createComponent(PhotoSessionAssignmentIndexComponent);
     fixture.componentRef.setInput('kind', kind); fixture.componentRef.setInput(kind === 'location' ? 'locations' : 'contacts', [{ id: 11, name: 'Ficha de prueba', active: true }]);
-    fixture.componentRef.setInput('expenseTotals', { [kind + ':11']: 800 }); fixture.detectChanges();
+    fixture.componentRef.setInput('expenseTotals', { [kind + ':11']: 100 }); fixture.componentRef.setInput('purchaseTotals', { [kind + ':11']: 800 }); fixture.detectChanges();
     const card = fixture.nativeElement.querySelector('.person-card') as HTMLElement;
     expect(card.querySelector('.profile-action')!.getAttribute('href')).toContain('/11'); expect(card.querySelector('.actions-toggle')).toBeNull();
-    expect(card.querySelectorAll('.record-expense-actions button').length).toBe(2);
+    expect(card.querySelectorAll('.record-more').length).toBe(1);
     const expense = spyOn(fixture.componentInstance.registerPayment, 'emit');
     (card.querySelector('.paid-amount') as HTMLButtonElement).click(); expect(expense).toHaveBeenCalledWith({ kind, id: 11, name: 'Ficha de prueba', history: true });
     expect(card.querySelector('.paid-amount')!.textContent).toContain('800.00');
-    (card.querySelector('.payment-action') as HTMLButtonElement).click(); expect(expense).toHaveBeenCalledWith({ kind, id: 11, name: 'Ficha de prueba' });
+    (card.querySelector('.record-more') as HTMLButtonElement).click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    (document.body.querySelector('.record-actions-menu.show .add-expense-action') as HTMLButtonElement).click(); fixture.detectChanges(); expect(expense).toHaveBeenCalledWith({ kind, id: 11, name: 'Ficha de prueba' });
     const change = spyOn(fixture.componentInstance.changeAssignment, 'emit');
-    (card.querySelector('.delete-action') as HTMLButtonElement).click(); fixture.detectChanges(); expect(change).not.toHaveBeenCalled();
+    (card.querySelector('.record-more') as HTMLButtonElement).click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    (document.body.querySelector('.record-actions-menu.show .delete-action') as HTMLButtonElement).click(); fixture.detectChanges(); expect(change).not.toHaveBeenCalled();
     expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeTrue();
     (fixture.nativeElement.querySelector('.confirm-delete') as HTMLButtonElement).click(); expect(change).toHaveBeenCalledOnceWith({ kind, ids: [11], mode: 'detach' }); fixture.destroy();
   });
@@ -386,6 +533,23 @@ describe('Photo sessions', () => {
     expect(fixture.nativeElement.querySelector('#session-photographers .person-card').textContent).toContain('John Jairo'); fixture.destroy();
   });
 
+  it('opens a saved section URL and updates friendly links without reloading the session', () => {
+    const section = new Subject<ReturnType<typeof convertToParamMap>>();
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { queryParamMap: section } });
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(PhotoSessionWorkspaceComponent);
+    fixture.componentRef.setInput('session', { ...session }); fixture.componentRef.setInput('urlNavigation', true); fixture.detectChanges();
+    section.next(convertToParamMap({ seccion: 'fotografos' })); fixture.detectChanges();
+    expect(fixture.componentInstance.activeSection).toBe('photographers');
+    expect(fixture.nativeElement.querySelector('#session-photographers').hidden).toBeFalse();
+    for (const [key, slug] of Object.entries(fixture.componentInstance.sectionUrls)) {
+      fixture.componentInstance.goTo(key as any);
+      expect(navigate).toHaveBeenCalledWith([slug], jasmine.objectContaining({ queryParams: { seccion: null, view: null }, queryParamsHandling: 'merge' }));
+    }
+    section.next(convertToParamMap({ seccion: 'modelos' })); expect(fixture.componentInstance.activeSection).toBe('models');
+    section.next(convertToParamMap({ seccion: 'inexistente' })); expect(fixture.componentInstance.activeSection).toBe('session');
+    expect(service.show).not.toHaveBeenCalled(); fixture.destroy();
+  });
   it('keeps the planning draft when assigning people and saves planning without overwriting assignments', () => {
     service.assignments.and.returnValue(of({ data: { ...session, model_ids: [21], models: [{ id: 21, name: 'Modelo agregada', active: true }] } }));
     service.saveChanges.and.returnValue(of({ data: { ...session, name: 'Nombre en edición' } }));
@@ -424,8 +588,40 @@ describe('Photo sessions', () => {
     const fixture = TestBed.createComponent(PhotoSessionTaskIndexComponent); fixture.componentRef.setInput('sessionId', 3); fixture.detectChanges();
     expect(tasks.list).toHaveBeenCalledWith({ photo_session_id: '3', status: 'all', page: '1' });
     expect(fixture.nativeElement.textContent).not.toContain('Asignar tarea');
-    expect(fixture.nativeElement.textContent).not.toContain('Actualizar avance');
+    expect(fixture.nativeElement.querySelector('.task-progress-action')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Prendas'); fixture.destroy();
+  });
+  for (const status of ['pending', 'in_progress'] as const) it(`preselects the next task state from ${status} and waits for confirmation`, async () => {
+    const task: PhotoTask = { id: 1, photo_session_id: 3, title: 'Prendas', description: null, assigned_to: 5, assignee: { id: 5, name: 'Personal' }, session: { id: 3, name: 'Campaña', shoot_date: null }, due_date: null, status, last_note: null, completed_at: null, version: 4, overdue: false, can_update: true };
+    const next = status === 'pending' ? 'in_progress' : 'completed';
+    tasks.list.and.returnValue(of({ data: [task], total: 1, current_page: 1, last_page: 1, can_manage: false, assignees: [], summary: { ...EMPTY_TASK_SUMMARY, total: 1 } }));
+    tasks.changeStatus.and.returnValue(of({ data: { ...task, status: next, version: 5 } }));
+    const fixture = TestBed.createComponent(PhotoSessionTaskIndexComponent); fixture.componentRef.setInput('sessionId', 3); fixture.detectChanges();
+    const action = fixture.nativeElement.querySelector('.task-progress-action') as HTMLButtonElement;
+    expect(action.textContent).toContain(status === 'pending' ? 'Empezar tarea' : 'Completar tarea');
+    action.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeTrue();
+    expect((fixture.nativeElement.querySelector('.status-form select') as HTMLSelectElement).value).toBe(next);
+    expect(tasks.changeStatus).not.toHaveBeenCalled(); expect(task.status).toBe(status);
+    (fixture.nativeElement.querySelector('.status-form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(tasks.changeStatus).toHaveBeenCalledWith(task, next, null); fixture.destroy();
+  });
+  it('confirms task deletion, keeps errors in the modal and refreshes after success', () => {
+    const task: PhotoTask = { id: 1, photo_session_id: 3, title: 'Prendas', description: null, assigned_to: 5, assignee: { id: 5, name: 'Personal' }, session: { id: 3, name: 'Campaña', shoot_date: null }, due_date: null, status: 'pending', last_note: null, completed_at: null, version: 4, overdue: false, can_update: true };
+    tasks.list.and.returnValue(of({ data: [task], total: 1, current_page: 1, last_page: 1, can_manage: true, assignees: [], summary: { ...EMPTY_TASK_SUMMARY, total: 1 } }));
+    tasks.deleteTask.and.returnValue(throwError(() => ({ error: { message: 'No se pudo eliminar' } })));
+    const fixture = TestBed.createComponent(PhotoSessionTaskIndexComponent); fixture.componentRef.setInput('sessionId', 3); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.task-delete-action')).not.toBeNull();
+    fixture.componentInstance.requestDeletion(task); fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('dialog') as HTMLDialogElement).open).toBeTrue();
+    expect(tasks.deleteTask).not.toHaveBeenCalled();
+    (fixture.nativeElement.querySelector('.confirm-task-delete') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(fixture.componentInstance.pendingDeletion).toBe(task); expect(fixture.componentInstance.deleteError).toContain('No se pudo eliminar');
+    tasks.deleteTask.and.returnValue(of({ data: { id: 1 } }));
+    tasks.list.and.returnValue(of({ data: [], total: 0, current_page: 1, last_page: 1, can_manage: true, assignees: [], summary: EMPTY_TASK_SUMMARY }));
+    (fixture.nativeElement.querySelector('.confirm-task-delete') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect(tasks.deleteTask).toHaveBeenCalledWith(task); expect(fixture.componentInstance.pendingDeletion).toBeNull();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull(); expect(fixture.nativeElement.querySelector('.task-card')).toBeNull(); fixture.destroy();
   });
   it('requires a blocking note and sends the task version when staff updates progress', () => {
     const task: PhotoTask = { id: 1, photo_session_id: 3, title: 'Prendas', description: null, assigned_to: 5, assignee: { id: 5, name: 'Personal' }, session: { id: 3, name: 'Campaña', shoot_date: null }, due_date: null, status: 'pending', last_note: null, completed_at: null, version: 4, overdue: false, can_update: true };
@@ -903,5 +1099,24 @@ describe('Participant payment hierarchy', () => {
     expect(fixture.nativeElement.querySelectorAll('.production-expense-card').length).toBe(2);
     fixture.componentRef.setInput('target', { kind: 'photographer', id: 10, name: 'Jon' }); fixture.detectChanges(); expect(api.context).toHaveBeenCalledTimes(1);
     fixture.componentRef.setInput('revision', 1); fixture.detectChanges(); expect(api.context).toHaveBeenCalledTimes(2); fixture.destroy();
+  });
+});
+
+@Component({ selector: 'app-routed-photo-test', template: '' })
+class RoutedPhotoWorkspace extends PhotoSessionWorkspaceComponent {
+  override urlNavigation = true;
+  override session = structuredClone(session);
+}
+describe('Photo session section paths', () => {
+  it('opens a friendly path and preserves the workspace while changing sections', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'session/:photo_session_id', component: RoutedPhotoWorkspace, children: ['resumen', 'tareas', 'fotografos', 'modelos', 'locaciones', 'biblioteca'].map(path => ({ path, children: [] })) }])] });
+    const harness = await RouterTestingHarness.create();
+    const workspace = await harness.navigateByUrl('/session/3/fotografos', RoutedPhotoWorkspace);
+    expect(workspace.activeSection).toBe('photographers');
+    workspace.goTo('models'); await harness.fixture.whenStable(); harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/session/3/modelos');
+    expect(workspace.activeSection).toBe('models');
+    const current = await harness.navigateByUrl('/session/3/biblioteca', RoutedPhotoWorkspace);
+    expect(current).toBe(workspace); expect(current.activeSection).toBe('library');
   });
 });

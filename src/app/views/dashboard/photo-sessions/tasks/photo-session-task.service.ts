@@ -12,4 +12,5 @@ export class PhotoSessionTaskService extends BaseCrudDashboardService {
   editTask(task: PhotoTask, payload: PhotoTaskPlanning) { return this.http.put<PhotoRecord<PhotoTask>>(`${this.baseUrl}/${task.id}`, { ...payload, version: task.version }); }
   changeStatus(task: PhotoTask, status: PhotoTaskStatus, note: string | null) { return this.http.put<PhotoRecord<PhotoTask>>(`${this.baseUrl}/${task.id}/status`, { status, note, version: task.version }); }
   events(id: number) { return this.http.get<PhotoRecord<PhotoTaskEvent[]>>(`${this.baseUrl}/${id}/events`); }
+  deleteTask(task: PhotoTask) { return this.http.delete<PhotoRecord<{ id: number }>>(`${this.baseUrl}/${task.id}`, { body: { version: task.version } }); }
 }

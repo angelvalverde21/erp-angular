@@ -44,6 +44,59 @@ describe('Collections workspace', () => {
     const fixture = TestBed.createComponent(CollectionsComponent); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges(); return fixture;
   }
+  it('shows purchase dates and sorts newest first without changing the source list', async () => {
+    query.next(convertToParamMap({ view: 'purchases' }));
+    const purchases = [
+      { id: 99 },
+      { id: 2, purchase_start: '2026-11-25', created_at: '2026-11-25T10:00:00Z' },
+      { id: 3, purchase_start: '2026-11-26', created_at: '2026-11-20T10:00:00Z' },
+      { id: 9, created_at: '2026-11-24T15:00:00Z' },
+      { id: 4, purchase_start: '2026-11-25', created_at: '2026-11-25T12:00:00Z' },
+    ].map(purchase => ({ ...purchase, collection_id: 7, collection_name: 'Verano', process_id: 3, process_name: 'Lote A', amount: 10, paid: 0 }));
+    service.workspace.and.returnValue(of({ data: { ...structuredClone(snapshot), purchases } }));
+    const fixture = await setup();
+    expect(fixture.componentInstance.sortedPurchases.map(purchase => purchase.id)).toEqual([3, 4, 2, 9, 99]);
+    expect(purchases.map(purchase => purchase.id)).toEqual([99, 2, 3, 9, 4]);
+    const rows = fixture.nativeElement.querySelectorAll('.collection-purchase-detail tbody tr');
+    expect(rows[0].textContent).toContain('#3'); expect(rows[0].textContent).toContain('26/11/2026');
+    expect(rows[3].textContent).toContain('24/11/2026'); expect(rows[4].textContent).toContain('Sin fecha'); fixture.destroy();
+  });
+  it('refreshes consolidated expenses on entry and includes every session expense section', async () => {
+    const fixture = await setup(); service.workspace.calls.reset();
+    const kinds = ['photographer', 'model', 'location', 'task', 'general'];
+    const purchases = kinds.map((kind, index) => ({ id: index + 1, purchaseable_type: 'photo_session', photo_source_kind: kind, photo_recipient_name: 'Persona ' + index, collection_id: 7, collection_name: 'Verano', process_id: 3, process_name: 'Fotos', amount: 100, paid: 0 }));
+    service.workspace.and.returnValue(of({ data: { ...structuredClone(snapshot), purchases } }));
+    query.next(convertToParamMap({ view: 'purchases' })); await fixture.whenStable(); fixture.detectChanges();
+    expect(service.workspace).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelectorAll('.collection-purchase-detail tbody tr').length).toBe(5);
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.purchase-source-section')).map((node: any) => node.textContent.trim())).toEqual(['Otros gastos', 'Tareas', 'Locaciones', 'Modelos', 'Fotógrafos']);
+    fixture.destroy();
+  });
+  it('summarizes production, purchase orders and photo sessions with selectable totals', async () => {
+    query.next(convertToParamMap({ view: 'purchases' }));
+    const process = snapshot.processes[0];
+    service.workspace.and.returnValue(of({ data: { ...structuredClone(snapshot), processes: [
+      { ...process, id: 1, kind: 'production', purchases_amount: 100, planned_expense: null },
+      { ...process, id: 2, kind: 'production', purchases_amount: 50, planned_expense: null },
+      { ...process, id: 3, kind: 'production', manufacture_type: 'order', purchases_amount: 30, planned_expense: 500 },
+      { ...process, id: 4, kind: 'photo_session', purchases_amount: 100, planned_expense: 100 },
+      { ...process, id: 5, kind: 'photo_session', purchases_amount: 200, planned_expense: 200 },
+    ] } }));
+    const fixture = await setup();
+    const summary = fixture.nativeElement.querySelector('app-photo-expense-summary');
+    expect(summary.querySelectorAll('tbody tr').length).toBe(3);
+    expect(fixture.componentInstance.groupedExpenseTotals).toEqual({ 'production:total': 150, 'order:total': 30, 'photo_session:total': 300 });
+    expect(fixture.componentInstance.groupedPlannedExpenses).toEqual({ 'production:total': 150, 'order:total': 500, 'photo_session:total': 300 });
+    expect(summary.querySelector('thead').textContent).toContain('Gasto previsto'); expect(summary.querySelector('thead').textContent).toContain('Gasto realizado');
+    expect(summary.querySelector('tfoot').textContent).toContain('950.00'); expect(summary.querySelector('tfoot').textContent).not.toContain('Previsión parcial');
+    expect(summary.querySelector('tfoot').textContent).toContain('480.00');
+    (summary.querySelector('#summary-photo_session') as HTMLInputElement).click(); fixture.detectChanges();
+    expect(summary.querySelector('tfoot').textContent).toContain('180.00');
+    expect(summary.querySelector('tfoot').textContent).toContain('650.00');
+    expect(summary.querySelector('thead input').indeterminate).toBeTrue();
+    expect(fixture.componentInstance.workspace?.processes.length).toBe(5);
+    fixture.destroy();
+  });
   it('searches processes with the search button or form submit and keeps matching actions aligned', async () => {
     query.next(convertToParamMap({ view: 'photo-sessions' }));
     const fixture = await setup(); const component = fixture.componentInstance;
@@ -108,10 +161,10 @@ describe('Collections workspace', () => {
   });
   it('keeps consolidated purchases read-only without registration or creation actions', async () => {
     query.next(convertToParamMap({ view: 'purchases' })); const fixture = await setup();
-    expect(fixture.nativeElement.textContent).toContain('Compras consolidadas');
+    expect(fixture.nativeElement.textContent).toContain('Resumen de gastos');
     expect(fixture.nativeElement.textContent).not.toContain('Registrar desde un proceso');
     expect(fixture.nativeElement.querySelector('.header-actions .primary')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.section-heading button')).toBeNull(); fixture.destroy();
+    expect(fixture.nativeElement.querySelector('.section-heading button').textContent).toContain('Actualizar'); fixture.destroy();
   });
   it('defaults to purchase orders and keeps the selected manufacture type in product navigation', async () => {
     query.next(convertToParamMap({ view: 'processes' })); const fixture = await setup(); const component = fixture.componentInstance;
@@ -149,15 +202,13 @@ describe('Collections workspace', () => {
     expect(navigate).toHaveBeenCalledWith('photo-sessions'); expect(component.view).toBe('photo-sessions');
     expect(fixture.nativeElement.querySelector('.create-collection-photo')).toBeNull(); fixture.destroy();
   });
-  it('shows four indicators including planned and received units without a Results panel', async () => {
+  it('shows expected expenses, registered purchase expenses, net sales and recovery as its four indicators', async () => {
     const fixture = await setup();
     expect(service.workspace).toHaveBeenCalledWith(7);
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Verano');
     expect(fixture.nativeElement.querySelectorAll('.metrics .metric').length).toBe(4);
-    expect(fixture.nativeElement.querySelector('.collection-units-metric').textContent).toContain('Unidades planificadas');
-    expect(fixture.nativeElement.querySelector('.collection-units-metric strong').textContent).toBe('10');
-    expect(fixture.nativeElement.querySelector('.collection-units-metric small').textContent).toContain('4 unidades recibidas');
-    expect(fixture.nativeElement.textContent).toContain('Compras acumuladas');
+    expect(fixture.nativeElement.querySelector('.collection-units-metric')).toBeNull();
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.metrics .metric > span')).map((node: any) => node.textContent.trim())).toEqual(['Gasto previsto', 'Gasto realizado', 'Ventas netas', 'Falta por recuperar']);
     expect(fixture.nativeElement.textContent).toContain('Ventas netas');
     expect(fixture.nativeElement.querySelector('.metrics .metric:last-child').textContent).toContain('50 % recuperado');
     expect(fixture.nativeElement.querySelectorAll('.dashboard-grid > .panel').length).toBe(1);
@@ -204,7 +255,7 @@ describe('Collections workspace', () => {
     query.next(convertToParamMap({ view: 'processes', manufacture: 'productions' })); const fixture = await setup();
     expect(fixture.componentInstance.originLink(snapshot.processes[0])).toEqual(['/', 'sorelle', 'dashboard', 'manufactures', 'productions', '41']);
     expect(fixture.nativeElement.querySelectorAll('.collection-tabs button').length).toBe(5);
-    expect(fixture.nativeElement.querySelector('button[aria-label="Desvincular proceso"] i')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button.text-danger i.fa-link-slash')).not.toBeNull();
     fixture.destroy();
   });
   it('shows a retry action after loading fails without claiming the project list is empty', async () => {
@@ -555,7 +606,7 @@ describe('Collections workspace', () => {
     fixture.nativeElement.style.width = '800px';
     const scroller: HTMLElement = fixture.nativeElement.querySelector('.process-data-scroll');
     const actions: HTMLElement = fixture.nativeElement.querySelector('.process-actions-fixed');
-    const edit: HTMLElement = actions.querySelector('[aria-label="Organizar proceso"]')!;
+    const edit: HTMLElement = actions.querySelector('button[id^="process-menu-"]')!;
     const before = edit.getBoundingClientRect().left;
     expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     scroller.scrollLeft = 150;
@@ -592,7 +643,7 @@ describe('Collections workspace', () => {
     expect(fixture.componentInstance.view).toBe('dashboard');
     expect(fixture.nativeElement.querySelector('.dashboard-results')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.overview-metric').length).toBe(0);
-    expect(fixture.nativeElement.querySelector('.metrics .metric:nth-child(2)').textContent).toContain('Ventas netas');
+    expect(fixture.nativeElement.querySelector('.metrics .metric:nth-child(3)').textContent).toContain('Ventas netas');
     expect(fixture.nativeElement.querySelector('.metrics .metric:last-child').textContent).toContain('Falta por recuperar');
     expect(fixture.nativeElement.querySelector('.overview-recovery').getAttribute('data-status')).toBe('progress');
     expect(fixture.nativeElement.querySelector('.overview-recovery').textContent).toContain('50 % recuperado');

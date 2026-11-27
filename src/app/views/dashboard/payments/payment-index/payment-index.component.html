@@ -1,7 +1,7 @@
 <section class="payment-list">
   <header class="payment-list-heading">
     <div class="payment-list-identity"><span class="payment-dialog-icon"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i></span><div><h2>{{ title }}<small>{{ payments.length }} {{ payments.length === 1 ? 'registro' : 'registros' }}</small></h2><p>Importes, medios de pago y comprobantes en un solo lugar.</p></div></div>
-    <button type="button" class="payment-add" (click)="openVerticallyCentered(content)"><i class="fa-solid fa-plus" aria-hidden="true"></i>Registrar pago</button>
+    <button type="button" class="payment-add" (click)="openVerticallyCentered(content)"><i class="fa-solid fa-plus" aria-hidden="true"></i>Registrar comprobante</button>
   </header>
   @if (!payments.length) { <div class="payment-empty"><span><i class="fa-solid fa-receipt" aria-hidden="true"></i></span><strong>Todavía no hay pagos registrados</strong><p>Registra el primer pago y adjunta su comprobante para mantener el seguimiento de la orden.</p></div> }
   @else {

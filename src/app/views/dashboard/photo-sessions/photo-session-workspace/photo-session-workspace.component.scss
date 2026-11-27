@@ -1,6 +1,6 @@
 @use '../photo-section-themes' as themes;
-.session-navigation { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .55rem; padding: .65rem; background: #fff; border: 1px solid #e0e6ef; border-radius: 14px; margin-bottom: 1.5rem; position: sticky; top: 80px; z-index: 20; box-shadow: 0 3px 12px #293e590a; }
-.session-navigation button { display: flex; align-items: center; gap: .65rem; padding: .85rem .8rem; min-width: 0; color: #63738a; background: #fff; border: 1px solid #e8edf4; border-radius: 10px; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; text-align: left; }
+.session-navigation { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .55rem; padding: .65rem; background: #fff; border: 1px solid #e0e6ef; border-radius: 14px; margin-bottom: 1.5rem; position: sticky; top: 80px; z-index: 20; box-shadow: 0 3px 12px #293e590a; }
+.session-navigation button { display: flex; align-items: center; gap: .65rem; padding: .85rem .8rem; min-width: 0; color: #63738a; background: #fff; border: 1px solid #e8edf4; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; text-align: left; }
 @each $section in (session, tasks, photographers, models, locations, library) {
   .session-navigation button[data-section="#{$section}"] { @include themes.apply($section); }
 }
@@ -26,4 +26,6 @@
 @starting-style { .session-panel:not([hidden]) { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { .session-panel { transition: none; transform: none; } }
 @media(max-width: 1050px) { .session-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); position: static; } }
-@media(max-width: 650px) { .session-navigation { display: flex; overflow-x: auto; padding: .5rem; gap: .5rem; } .session-navigation button { flex: 0 0 auto; padding: .65rem; font-size: .75rem; } .section-icon { width: 30px; height: 30px; } }
+@media(max-width: 650px) { .session-navigation { display: flex; overflow-x: auto; padding: .5rem; gap: .5rem; } .session-navigation button { flex: 0 0 auto; padding: .65rem; font-size: 14px; } .section-icon { width: 30px; height: 30px; } }
+
+.session-navigation button[data-section="general"] { --photo-accent: #7056b2; --photo-tint: #f3effb; --photo-line: #dfd5f1; }

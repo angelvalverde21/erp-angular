@@ -8,8 +8,8 @@ dialog.closing::backdrop { animation: related-backdrop-exit 160ms ease-in both; 
 @keyframes related-backdrop-enter { from { background: #13243b00; } to { background: #13243b88; } }
 @keyframes related-backdrop-exit { from { background: #13243b88; } to { background: #13243b00; } }
 @media(prefers-reduced-motion: reduce) { dialog[open], dialog[open]::backdrop, dialog.closing::backdrop { animation: none; } }
-.dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.2rem 1.4rem; border-bottom: 1px solid #e6ebf2; background: white; position: sticky; top: 0; z-index: 2; }
-.dialog-body { padding: 1.2rem; background: #f6f7fb; }
+.dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: var(--photo-dialog-padding, 1.2rem 1.4rem); border-bottom: 1px solid #e6ebf2; background: white; position: sticky; top: 0; z-index: 2; }
+.dialog-body { padding: var(--photo-dialog-padding, 1.2rem); background: #f6f7fb; }
 .close-dialog { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #dbe3ee; border-radius: 8px; background: white; color: #65768d; cursor: pointer; flex-shrink: 0; }
 .close-dialog:disabled { opacity: .4; cursor: default; }
 @media(max-width: 650px) { dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 24px); } .dialog-heading, .dialog-body { padding: 1rem; } }

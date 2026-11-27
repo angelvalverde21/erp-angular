@@ -1,3 +1,6 @@
+import { PhotoSectionPurchasesComponent } from '../../expenses/photo-section-purchases.component';
+import { PhotoDialogComponent } from '../../shared/photo-dialog/photo-dialog.component';
+import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { Component, DestroyRef, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { PhotoExpenseTarget } from '../../expenses/photo-expense.model';
@@ -11,14 +14,22 @@ import { PhotoSessionTaskEditComponent } from '../photo-session-task-edit/photo-
 import { photoSessionError } from '../../photo-session.model';
 
 @Component({
-  selector: 'app-photo-session-task-index', imports: [CurrencyPipe, DatePipe, FormsModule, PhotoSessionTaskCreateComponent, PhotoSessionTaskEditComponent],
+  selector: 'app-photo-session-task-index', imports: [PhotoSectionPurchasesComponent, PhotoDialogComponent, NgbDropdownModule, CurrencyPipe, DatePipe, FormsModule, PhotoSessionTaskCreateComponent, PhotoSessionTaskEditComponent],
   templateUrl: './photo-session-task-index.component.html',
   styleUrls: ['../../photo-session.scss', './photo-session-task-index.component.scss'],
 })
 export class PhotoSessionTaskIndexComponent implements OnChanges {
   @Input() sessionId: number | null = null;
+  totalDialog = false;
+  get purchaseNames(): Record<number, string> { return Object.fromEntries((this.data?.data || []).map(task => [task.id, task.title])); }
+  openListedPurchase(target: PhotoExpenseTarget): void { this.totalDialog = false; this.registerPayment.emit(target); }
   @Input() expenseTotals: Record<string, number> = {};
   @Input() purchaseTotals: Record<string, number> = {};
+  get totalTaskExpenses(): number {
+    return Object.entries(this.purchaseTotals)
+      .filter(([key]) => key.startsWith('task:'))
+      .reduce((sum, [, amount]) => sum + Math.round(Number(amount) * 100), 0) / 100;
+  }
   @Output() registerPayment = new EventEmitter<PhotoExpenseTarget>();
   @Output() summaryChange = new EventEmitter<PhotoTaskSummary>(true);
   @Output() summaryStateChange = new EventEmitter<PhotoTaskSummaryState>(true);
@@ -28,6 +39,24 @@ export class PhotoSessionTaskIndexComponent implements OnChanges {
   data: PhotoTaskPage | null = null;
   loading = false; saving = false; error = ''; actionError = ''; filter = 'all'; creating = false;
   editingTask: PhotoTask | null = null; statusTask: PhotoTask | null = null;
+  pendingDeletion: PhotoTask | null = null;
+  deleteError = '';
+  requestDeletion(task: PhotoTask): void { this.deleteError = ''; this.pendingDeletion = task; }
+  confirmDeletion(): void {
+    if (this.saving || !this.pendingDeletion || !this.data?.can_manage) return;
+    const task = this.pendingDeletion;
+    this.saving = true; this.deleteError = '';
+    this.service.deleteTask(task).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false)).subscribe({
+      next: () => {
+        this.pendingDeletion = null; delete this.history[task.id];
+        if (this.openHistory === task.id) this.openHistory = null;
+        if (this.editingTask?.id === task.id) this.editingTask = null;
+        if (this.statusTask?.id === task.id) this.statusTask = null;
+        this.load(this.data?.data.length === 1 ? Math.max(1, (this.data.current_page || 1) - 1) : this.data?.current_page || 1);
+      },
+      error: error => this.deleteError = photoSessionError(error),
+    });
+  }
   nextStatus: PhotoTaskStatus = 'pending'; note = '';
   openHistory: number | null = null; loadingHistory: number | null = null;
   history: Record<number, PhotoTaskEvent[]> = {};
@@ -58,8 +87,11 @@ export class PhotoSessionTaskIndexComponent implements OnChanges {
     });
   }
   changeStatus(task: PhotoTask): void {
-    this.statusTask = task; this.nextStatus = task.status; this.note = ''; this.actionError = ''; this.creating = false; this.editingTask = null;
+    this.statusTask = task;
+    this.nextStatus = task.status === 'pending' || task.status === 'blocked' ? 'in_progress' : 'completed';
+    this.note = ''; this.actionError = ''; this.creating = false; this.editingTask = null;
   }
+  taskActionLabel(task: PhotoTask): string { return task.status === 'in_progress' ? 'Completar tarea' : task.status === 'completed' ? 'Cambiar estado' : 'Empezar tarea'; }
   saveStatus(): void {
     if (this.saving || !this.statusTask || (this.nextStatus === 'blocked' && !this.note.trim())) return;
     this.saving = true; this.actionError = '';

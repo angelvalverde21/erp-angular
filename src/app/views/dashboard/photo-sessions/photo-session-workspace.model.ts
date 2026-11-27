@@ -1,13 +1,14 @@
 import type { PhotoSession } from './photo-session.model';
 import type { PhotoTaskSummary } from './tasks/photo-session-task.model';
 
-export type PhotoSessionSection = 'session' | 'tasks' | 'photographers' | 'models' | 'locations' | 'library';
+export type PhotoSessionSection = 'session' | 'tasks' | 'photographers' | 'models' | 'locations' | 'general' | 'library';
 export const PHOTO_SESSION_SECTIONS: { key: PhotoSessionSection; label: string; icon: string }[] = [
   { key: 'session', label: 'Resumen', icon: 'fa-chart-line' },
   { key: 'tasks', label: 'Tareas', icon: 'fa-list-check' },
   { key: 'photographers', label: 'Fotógrafos', icon: 'fa-camera' },
   { key: 'models', label: 'Modelos', icon: 'fa-user' },
   { key: 'locations', label: 'Locaciones', icon: 'fa-location-dot' },
+  { key: 'general', label: 'Otros gastos', icon: 'fa-receipt' },
   { key: 'library', label: 'Biblioteca', icon: 'fa-images' },
 ];
 

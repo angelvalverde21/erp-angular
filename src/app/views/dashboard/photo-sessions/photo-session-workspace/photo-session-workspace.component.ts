@@ -1,3 +1,6 @@
+import { PhotoExpenseSummaryComponent } from '../expenses/photo-expense-summary.component';
+import { PhotoGeneralExpensesComponent } from '../expenses/photo-general-expenses.component';
+import { combineLatest, filter, startWith } from 'rxjs';
 ﻿import { Component, ElementRef, EventEmitter, Input, Output, inject } from '@angular/core';
 import { PhotoAssignedContact, PhotoSession, PhotoSessionOptions } from '../photo-session.model';
 import { CurrencyPipe } from '@angular/common';
@@ -9,8 +12,11 @@ import { PhotoSessionDashboardComponent } from '../photo-session-dashboard/photo
 import { PHOTO_SESSION_SECTIONS, PhotoSessionSection, photoSessionSectionCount } from '../photo-session-workspace.model';
 import { PhotoSessionAssignmentIndexComponent, PhotoAssignmentChange } from '../photo-session-assignment-index/photo-session-assignment-index.component';
 import type { PhotoRelatedKind } from '../shared/photo-related-create-dialog/photo-related-create-dialog.component';
+import { ActivatedRoute, Router, NavigationEnd } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
 
-@Component({ selector: 'app-photo-session-workspace', imports: [CurrencyPipe, PhotoExpenseDialogComponent, PhotoSessionDashboardComponent, PhotoSessionTaskIndexComponent, PhotoSessionAssignmentIndexComponent],
+@Component({ selector: 'app-photo-session-workspace', imports: [PhotoExpenseSummaryComponent, PhotoGeneralExpensesComponent, CurrencyPipe, PhotoExpenseDialogComponent, PhotoSessionDashboardComponent, PhotoSessionTaskIndexComponent, PhotoSessionAssignmentIndexComponent],
   templateUrl: './photo-session-workspace.component.html', styleUrls: ['../photo-session.scss', './photo-session-workspace.component.scss'],
 })
 export class PhotoSessionWorkspaceComponent {
@@ -19,6 +25,20 @@ export class PhotoSessionWorkspaceComponent {
   @Input() saving = false;
   @Input() editing = false;
   @Input() assetCount: number | null = null;
+  @Input() urlNavigation = false;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly sectionUrls: Record<PhotoSessionSection, string> = {
+    session: 'resumen', tasks: 'tareas', photographers: 'fotografos', models: 'modelos', locations: 'locaciones', general: 'gastos-generales', library: 'biblioteca',
+  };
+  ngOnInit(): void {
+    if (!this.urlNavigation || !this.route.queryParamMap) return;
+    combineLatest([this.route.queryParamMap, this.router.events.pipe(filter(event => event instanceof NavigationEnd), startWith(null))]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([params]) => {
+      const requested = this.route.snapshot?.firstChild?.url?.[0]?.path || params.get('seccion') || params.get('view');
+      this.activeSection = this.sections.find(section => this.sectionUrls[section.key] === requested || section.key === requested)?.key || 'session';
+    });
+  }
   @Output() changeAssignment = new EventEmitter<PhotoAssignmentChange>();
   @Output() createRelated = new EventEmitter<PhotoRelatedKind>();
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -37,6 +57,9 @@ export class PhotoSessionWorkspaceComponent {
   count(section: PhotoSessionSection): number { return photoSessionSectionCount(section, this.session, this.taskSummary, this.assetCount); }
   goTo(section: PhotoSessionSection): void {
     this.activeSection = section;
+    if (this.urlNavigation && this.session?.id && this.route.queryParamMap) {
+      void this.router.navigate([this.sectionUrls[section]], { relativeTo: this.route, queryParams: { seccion: null, view: null }, queryParamsHandling: 'merge' });
+    }
   }
   navigateTabs(event: KeyboardEvent): void {
     const current = this.sections.findIndex(section => section.key === this.activeSection);
