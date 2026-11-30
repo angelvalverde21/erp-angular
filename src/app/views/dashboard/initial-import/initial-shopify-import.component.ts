@@ -23,7 +23,7 @@ export class InitialShopifyImportComponent implements OnInit, OnDestroy {
   constructor(private service: InitialShopifyImportService) {}
   get latest(): InitialImportRun | null { return this.state?.runs[0] ?? null; }
   get active(): boolean { return !!this.latest && ['queued', 'running'].includes(this.latest.status); }
-  get canStart(): boolean { return !!this.state?.checks.length && this.state.checks.every(check => check.ready) && (!this.latest || ['completed', 'cancelled'].includes(this.latest.status)); }
+  get canStart(): boolean { return !!this.state?.checks.length && this.state.checks.every(check => check.ready) && !this.state.runs.some(run => run.status === 'completed') && (!this.latest || this.latest.status === 'cancelled'); }
   ngOnInit(): void {
     this.refresh();
     interval(3000).pipe(filter(() => this.active && !this.saving), takeUntil(this.destroy$)).subscribe(() => this.refresh());

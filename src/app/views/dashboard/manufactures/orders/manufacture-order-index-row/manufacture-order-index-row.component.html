@@ -14,4 +14,4 @@
 <td class="text-end"><span class="purchase-order-received">{{ manufacture.sum_kardexes ?? 0 }}</span></td>
 <td class="purchase-order-date">{{ manufacture.manufacture_end ? (manufacture.manufacture_end | date:'dd/MM/yyyy') : 'Sin fecha definida' }}</td>
 <td class="purchase-order-date">{{ manufacture.created_at ? (manufacture.created_at | DateShopify) : 'Sin fecha' }}</td>
-<td class="text-end"><div class="manufacture-row-actions"><a class="manufacture-row-open" [routerLink]="link_base">Ver orden<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><app-button-menu [menus]="menus"></app-button-menu></div></td>
+<td class="text-end"><div class="manufacture-row-actions"><a class="manufacture-row-open" [routerLink]="link_base">Ver orden<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><app-button-menu [menus]="menus" [context]="manufacture.name" [deleting]="deleting" (deleteRequested)="deleteOrder()"></app-button-menu></div></td>

@@ -5,7 +5,7 @@
   <section class="import-card">
     <header class="import-card-heading"><div><h2>Preparación de la carga</h2><p>La aplicación comprobará los permisos de Shopify al iniciar.</p></div>
       @if (latest?.can_resume) { <button class="import-button import-primary" [disabled]="saving" (click)="resume()">Reanudar importación</button> }
-      @else { <button class="import-button import-primary" [disabled]="saving || !canStart" (click)="start()"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i>{{ saving ? 'Iniciando…' : active ? 'Importación en curso' : 'Iniciar primera importación' }}</button> }
+      @else { <button class="import-button import-primary" [disabled]="saving || !canStart" (click)="start()"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i>{{ saving ? 'Iniciando…' : active ? 'Importación en curso' : latest?.status === 'completed' ? 'Importación completada' : 'Importación completa' }}</button> }
     </header>
     <div class="import-checks">@for (check of state?.checks; track check.label) { <div><i class="fa-solid" [class.fa-circle-check]="check.ready" [class.fa-circle-exclamation]="!check.ready" [class.ready]="check.ready" aria-hidden="true"></i><span>{{ check.label }}</span><small>{{ check.ready ? 'Listo' : 'Pendiente' }}</small></div> } @empty { <p>Revisando la configuración…</p> }</div>
   </section>

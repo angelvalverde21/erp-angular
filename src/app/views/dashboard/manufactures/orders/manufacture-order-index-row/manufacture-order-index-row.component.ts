@@ -1,6 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { ManufactureCollectionBadgeComponent } from '../../components/manufacture-collection-badge/manufacture-collection-badge.component';
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, Output, EventEmitter, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import Swal from 'sweetalert2';
+import { ManufactureOrderService } from '../manufacture.order.service';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
   faScissors, faTape, faEdit,
@@ -40,6 +43,25 @@ export class ManufactureOrderIndexRowComponent implements OnInit {
   faSackDollar = faSackDollar;
 
   @Input() manufacture: any;
+  @Output() deleted = new EventEmitter<number>();
+  deleting = false;
+  private readonly orderService = inject(ManufactureOrderService);
+  private readonly destroyRef = inject(DestroyRef);
+  private destroyed = false;
+  async deleteOrder(): Promise<void> {
+    if (this.deleting) return;
+    this.deleting = true;
+    const result = await Swal.fire({ title: '¿Eliminar orden de compra?', text: 'Se eliminarán la orden, sus compras y sus pagos vinculados. Las órdenes con recepciones o movimientos de inventario no se pueden eliminar.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Eliminar orden', cancelButtonText: 'Cancelar', confirmButtonColor: '#bd4657' });
+    if (!result.isConfirmed || this.destroyed) { this.deleting = false; return; }
+    this.orderService.destroy(this.manufacture.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.deleting = false; this.deleted.emit(this.manufacture.id); },
+      error: error => {
+        this.deleting = false;
+        const message = error?.error?.errors ? Object.values(error.error.errors).flat().join(' ') : error?.error?.message || 'No se pudo eliminar la orden de compra. Intenta nuevamente.';
+        void Swal.fire('No se pudo eliminar', message, 'error');
+      },
+    });
+  }
 
   get updatedDate(): Date | null {
     if (!this.manufacture?.created_at || !this.manufacture?.updated_at) return null;
@@ -61,6 +83,7 @@ export class ManufactureOrderIndexRowComponent implements OnInit {
     private route: ActivatedRoute,
     private _base: BaseService
   ) {
+    this.destroyRef.onDestroy(() => this.destroyed = true);
 
     this.store = this._base.store;
 

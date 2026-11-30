@@ -1,3 +1,4 @@
+import { CollectionSalesReportComponent } from './collection-sales-report.component';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -12,6 +13,10 @@ import { ManufactureService } from '../manufactures/manufacture.service';
 import { ManufactureVariantIndexComponent } from '../manufactures/variants/manufacture-variant-index/manufacture-variant-index.component';
 import { ManufactureProductionVariantIndexComponent } from '../manufactures/productions/manufacture-production-edit-page/manufacture-production-variant-index/manufacture-production-variant-index.component';
 import Swal from 'sweetalert2';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
+import { PurchaseIndexComponent } from '../purchases/purchase-index/purchase-index.component';
 
 registerLocaleData(localeEsPe);
 const snapshot: CollectionWorkspace = {
@@ -32,7 +37,8 @@ describe('Collections workspace', () => {
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({ collection_id: '7' }));
     query = new BehaviorSubject(convertToParamMap({}));
-    service = jasmine.createSpyObj('CollectionService', ['list', 'workspace', 'options', 'createCollection', 'saveCollection', 'process', 'attachProcesses', 'detach', 'sale', 'removeSale', 'receipt', 'previewInventory', 'sendInventory']);
+    service = jasmine.createSpyObj('CollectionService', ['salesReport', 'list', 'workspace', 'options', 'createCollection', 'saveCollection', 'process', 'attachProcesses', 'detach', 'sale', 'removeSale', 'receipt', 'previewInventory', 'sendInventory']);
+    service.salesReport.and.returnValue(of({data: {summary: {total_sales: 0, orders_count: 0, products_count: 0, variants_count: 0, units: 0, sales_available: true}, coverage: {unlinked_variants: 0, ambiguous_variants: 0, excluded_currency_lines: 0}, filters: {from: null, to: null}, items: [], total: 0, current_page: 1, last_page: 1}}));
     service.workspace.and.returnValue(of({ data: structuredClone(snapshot) }));
     service.list.and.returnValue(of({ data: [], current_page: 1, last_page: 1, total: 0 }));
     service.options.and.returnValue(of({ data: [] }));
@@ -57,9 +63,7 @@ describe('Collections workspace', () => {
     const fixture = await setup();
     expect(fixture.componentInstance.sortedPurchases.map(purchase => purchase.id)).toEqual([3, 4, 2, 9, 99]);
     expect(purchases.map(purchase => purchase.id)).toEqual([99, 2, 3, 9, 4]);
-    const rows = fixture.nativeElement.querySelectorAll('.collection-purchase-detail tbody tr');
-    expect(rows[0].textContent).toContain('#3'); expect(rows[0].textContent).toContain('26/11/2026');
-    expect(rows[3].textContent).toContain('24/11/2026'); expect(rows[4].textContent).toContain('Sin fecha'); fixture.destroy();
+    expect(fixture.nativeElement.querySelector('.collection-purchase-detail')).toBeNull(); fixture.destroy();
   });
   it('refreshes consolidated expenses on entry and includes every session expense section', async () => {
     const fixture = await setup(); service.workspace.calls.reset();
@@ -68,8 +72,8 @@ describe('Collections workspace', () => {
     service.workspace.and.returnValue(of({ data: { ...structuredClone(snapshot), purchases } }));
     query.next(convertToParamMap({ view: 'purchases' })); await fixture.whenStable(); fixture.detectChanges();
     expect(service.workspace).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelectorAll('.collection-purchase-detail tbody tr').length).toBe(5);
-    expect(Array.from(fixture.nativeElement.querySelectorAll('.purchase-source-section')).map((node: any) => node.textContent.trim())).toEqual(['Otros gastos', 'Tareas', 'Locaciones', 'Modelos', 'Fotógrafos']);
+    expect(fixture.componentInstance.workspace?.purchases.length).toBe(5);
+    expect(fixture.nativeElement.querySelector('app-photo-expense-summary')).not.toBeNull();
     fixture.destroy();
   });
   it('summarizes production, purchase orders and photo sessions with selectable totals', async () => {
@@ -96,6 +100,21 @@ describe('Collections workspace', () => {
     expect(summary.querySelector('thead input').indeterminate).toBeTrue();
     expect(fixture.componentInstance.workspace?.processes.length).toBe(5);
     fixture.destroy();
+  });
+  for (const kind of ['production', 'order', 'photo_session']) it(`reuses the current purchase component for ${kind} expenses in collections`, async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    query.next(convertToParamMap({ view: kind === 'photo_session' ? 'photo-sessions' : 'processes' }));
+    const fixture = await setup();
+    const process = { ...structuredClone(snapshot.processes[0]), kind, owner_type: kind === 'photo_session' ? 'photo_session' : 'manufacture',
+      purchases: [{ id: 150, items: [{ id: 1, name: 'Servicio', quantity: 2, price: 25 }], payments: [], attachments_count: 0 }] };
+    fixture.componentInstance.purchaseProcess = process; fixture.detectChanges();
+    const child = fixture.debugElement.query(By.directive(PurchaseIndexComponent)).componentInstance as PurchaseIndexComponent;
+    expect(child.productionView).toBeTrue(); expect(child.compactHeader).toBeTrue();
+    expect(child.purchaseable_type).toBe(process.owner_type); expect(child.purchaseable_id).toBe(process.owner_id);
+    expect(fixture.nativeElement.querySelectorAll('.production-expense-card').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.production-expense-card').textContent).toContain('Servicio');
+    expect(child.photoSource?.kind ?? null).toBe(kind === 'photo_session' ? 'general' : null);
+    expect(child.productionName).toBe(kind === 'production' ? process.name : ''); fixture.destroy();
   });
   it('searches processes with the search button or form submit and keeps matching actions aligned', async () => {
     query.next(convertToParamMap({ view: 'photo-sessions' }));
@@ -192,7 +211,7 @@ describe('Collections workspace', () => {
   it('offers session creation in an empty photo tab and retains that tab after saving', async () => {
     query.next(convertToParamMap({ view: 'photo-sessions' })); const fixture = await setup(); const component = fixture.componentInstance;
     const create = fixture.nativeElement.querySelector('.create-collection-photo') as HTMLButtonElement;
-    expect(create.textContent).toContain('Crear sesión fotográfica'); create.click(); await fixture.whenStable(); fixture.detectChanges();
+    expect(create.textContent).toContain('Añadir'); create.click(); await fixture.whenStable(); fixture.detectChanges();
     expect(component.draft.kind).toBe('photo_session'); expect(component.draft.collection_id).toBe(7);
     expect(Array.from(fixture.nativeElement.querySelectorAll('select[name="kind"] option') as NodeListOf<HTMLOptionElement>).map(option => option.value)).toEqual(['photo_session']);
     component.draft.name = 'Sesión nueva'; service.process.and.returnValue(of({}));
@@ -517,24 +536,22 @@ describe('Collections workspace', () => {
     expect(service.sendInventory).toHaveBeenCalledTimes(2);
     component.closeInventoryReview(); fixture.destroy();
   });
-  it('offers collection sections in a dropdown and a separate dashboard arrow', async () => {
+  it('opens each collection with one labeled dashboard button', async () => {
     params.next(convertToParamMap({}));
     service.list.and.returnValue(of({ data: [structuredClone(snapshot.collection)], current_page: 1, last_page: 1, total: 1 }));
     const fixture = await setup();
     const actions = fixture.nativeElement.querySelector('.row-actions') as HTMLElement;
     expect(actions.querySelectorAll(':scope > a').length).toBe(1);
     expect(actions.querySelector('.collection-dashboard-link')?.getAttribute('href')).toBe('/sorelle/dashboard/collections/7?view=dashboard');
-    const trigger = actions.querySelector('button') as HTMLButtonElement;
-    expect(trigger.textContent).toContain('Secciones');
-    trigger.click(); await fixture.whenStable(); fixture.detectChanges();
-    const menu = document.querySelector('[aria-labelledby="collection-section-menu-7"]') as HTMLElement;
-    const links = Array.from(menu.querySelectorAll('a'));
-    expect(links.map(link => link.textContent?.trim())).toEqual(['Manufacturas', 'Sesiones fotográficas', 'Resumen de gastos', 'Ventas']);
-    expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/sorelle/dashboard/collections/7?view=processes', '/sorelle/dashboard/collections/7?view=photo-sessions',
-      '/sorelle/dashboard/collections/7?view=purchases', '/sorelle/dashboard/collections/7?view=sales',
-    ]);
-    expect(service.workspace).not.toHaveBeenCalled();
+    expect(actions.textContent).toContain('Abrir');
+    expect(actions.querySelector('button')).toBeNull();
+    expect(service.workspace).not.toHaveBeenCalled(); fixture.destroy();
+  });
+  it('loads the reusable sales report from the collection sales view', async () => {
+    query.next(convertToParamMap({view: 'sales'}));
+    const fixture = await setup();
+    expect(service.salesReport).toHaveBeenCalledWith(7, {from: '', to: '', q: '', page: 1});
+    expect(fixture.nativeElement.querySelector('app-collection-sales-report')).not.toBeNull();
     fixture.destroy();
   });
   it('keeps collection actions accessible and opens the selected collection from its edit icon', async () => {
@@ -663,6 +680,49 @@ describe('Collections workspace', () => {
     expect(fixture.nativeElement.querySelector('.loading')).toBeNull();
     expect(fixture.nativeElement.querySelector('.collection-section')).not.toBe(first);
     expect(fixture.nativeElement.querySelector('[aria-label="Manufacturas de la colección"]')).not.toBeNull();
+    fixture.destroy();
+  });
+  it('groups the filtered sales by variant and switches back to individual orders', async () => {
+    const fixture = TestBed.createComponent(CollectionSalesReportComponent);
+    fixture.componentRef.setInput('collectionId', 7);
+    fixture.detectChanges(); await fixture.whenStable();
+    fixture.componentInstance.from = '2026-11-16';
+    fixture.componentInstance.q = 'falda natalia';
+    service.salesReport.and.returnValue(of({ data: {
+      grouped: true, summary: { total_sales: 649.5, orders_count: 4, products_count: 1, variants_count: 1, units: 5, sales_available: true },
+      coverage: { unlinked_variants: 0, ambiguous_variants: 0, excluded_currency_lines: 0 }, filters: { from: '2026-11-16', to: null },
+      items: [{ key: 'variant:1:1', order_id: null, source: null, order_name: '', date: null, product: 'Falda Natalia Vino con Rosado', variant: 'L', sku: '1782L', quantity: 5, orders_count: 4, unit_price: 129.9, amount: 649.5 }],
+      total: 1, current_page: 1, last_page: 1,
+    } }));
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button[aria-pressed]');
+    expect(button.textContent).toContain('Agrupar');
+    button.click(); fixture.detectChanges();
+    expect(service.salesReport).toHaveBeenCalledWith(7, { from: '2026-11-16', to: '', q: 'falda natalia', page: 1, group_by: 'variant' });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.textContent).toContain('Desagrupar');
+    expect(fixture.nativeElement.querySelector('thead').textContent).toContain('Cantidad total');
+    expect(fixture.nativeElement.querySelector('thead').textContent).toContain('Precio unitario promedio');
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('4 pedidos');
+    expect(fixture.nativeElement.querySelector('tbody tr').children.length).toBe(5);
+    expect(fixture.nativeElement.querySelector('a[aria-label="Ver pedido completo"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-image-preview')).not.toBeNull();
+    button.click(); fixture.detectChanges();
+    expect(service.salesReport).toHaveBeenCalledWith(7, { from: '2026-11-16', to: '', q: 'falda natalia', page: 1 });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    fixture.destroy();
+  });
+
+  it('shows collection sales quantities, final prices and links to the right order source', async () => {
+    service.salesReport.and.returnValue(of({data: {summary: {total_sales: 170, orders_count: 1, products_count: 1, variants_count: 1, units: 2, sales_available: true}, coverage: {unlinked_variants: 0, ambiguous_variants: 0, excluded_currency_lines: 0}, filters: {from: '2026-11-16', to: null}, items: [{key: 'sale-1', order_id: 500, source: 'imports', order_name: '#500', date: '2026-11-20T12:00:00Z', product: 'Blusa', variant: 'S', sku: 'BL-S', quantity: 2, unit_price: 85, amount: 170}], total: 1, current_page: 1, last_page: 1}}));
+    const fixture = TestBed.createComponent(CollectionSalesReportComponent);
+    fixture.componentRef.setInput('collectionId', 7); fixture.componentRef.setInput('defaultFrom', '2026-11-16'); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(service.salesReport).toHaveBeenCalledWith(7, {from: '2026-11-16', to: '', q: '', page: 1});
+    const row: HTMLElement = fixture.nativeElement.querySelector('tbody tr');
+    expect(row.textContent).toContain('BL-S'); expect(row.textContent).toContain('85.00'); expect(row.textContent).toContain('170.00');
+    expect(row.querySelector('a[aria-label="Ver pedido completo"]')?.getAttribute('href')).toBe('/sorelle/dashboard/initial-import/orders/500');
+    expect(row.querySelector('app-image-preview')).not.toBeNull();
+    fixture.componentInstance.from = '2026-11-01'; fixture.componentInstance.q = 'BL-S'; fixture.componentInstance.load(1);
+    expect(service.salesReport).toHaveBeenCalledWith(7, {from: '2026-11-01', to: '', q: 'BL-S', page: 1});
     fixture.destroy();
   });
 });

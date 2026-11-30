@@ -9,6 +9,9 @@ import { EmployeeCreateComponent } from './employee-create/employee-create.compo
 import { EmployeeEditComponent } from './employee-edit-page/employee-edit/employee-edit.component';
 import { EmployeeSelectedComponent } from './employee-selected/employee-selected.component';
 import { createEmployeeForm } from './employee-form.model';
+import { EmployeeFormComponent } from './employee-form/employee-form.component';
+import { EmployeeSalesReportComponent } from './employee-sales-report.component';
+import { currentSalesMonth, EMPLOYEE_SALES_SOURCE, salesTotals, ShopifyEmployeeSalesSource } from './employee-sales-report.service';
 import { IdentityService } from '../../identities/identity.service';
 import { RoleService } from '../../roles/role.service';
 import { AttendanceService } from '../../attendances/attendance.service';
@@ -32,7 +35,7 @@ describe('Independent employees and attendances', () => {
     savedUser = localStorage.getItem('user');
     localStorage.setItem('user', JSON.stringify({ roles: ['ceo'] }));
     current = signal(employee);
-    service = jasmine.createSpyObj('EmployeeService', ['store', 'update', 'index', 'setSignal', 'receiveSignal', 'laborSummary', 'setWorkStatus']);
+    service = jasmine.createSpyObj('EmployeeService', ['store', 'update', 'index', 'setSignal', 'receiveSignal', 'laborSummary', 'setWorkStatus', 'ordersSearch']);
     service.receiveSignal.and.callFake(() => current());
     service.index.and.returnValue(of({ data: [employee] }));
     TestBed.configureTestingModule({ providers: [
@@ -69,6 +72,31 @@ describe('Independent employees and attendances', () => {
     fixture.detectChanges();
     expect(row.status).toBeFalse();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps role options in the DOM between hovering and clicking and selects multiple roles', () => {
+    const fixture = TestBed.createComponent(EmployeeFormComponent);
+    const form = createEmployeeForm(new FormBuilder());
+    fixture.componentRef.setInput('form', form);
+    fixture.componentRef.setInput('roles', ['admin', { name: 'production' }]);
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('ng-select[formControlName="roles"]');
+    select.querySelector('.ng-select-container').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    fixture.detectChanges();
+    const option = select.querySelector('.ng-option');
+    expect(option).not.toBeNull();
+    option.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    fixture.detectChanges();
+    expect(select.querySelector('.ng-option')).toBe(option);
+    option.click();
+    fixture.detectChanges();
+    expect(form.controls.roles.value).toEqual(['admin']);
+    select.querySelector('.ng-select-container').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    fixture.detectChanges();
+    const production = Array.from(select.querySelectorAll('.ng-option')).find((node: any) => node.textContent.includes('production')) as HTMLElement;
+    production.click();
+    fixture.detectChanges();
+    expect(form.controls.roles.value).toEqual(['admin', 'production']);
   });
 
   it('requires login credentials and matching passwords while allowing optional contact data', () => {
@@ -142,6 +170,19 @@ describe('Independent employees and attendances', () => {
     fixture.componentInstance.load();
     expect(attendance.list.calls.mostRecent().args[0]).toBe(1);
     expect(fixture.nativeElement.textContent).toContain('20 por página');
+  });
+
+  it('shows a complete four-hour part-time remote day without marking it as a short shift', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: NgbModal, useValue: {} }] });
+    const fixture = TestBed.createComponent(AttendanceIndexComponent);
+    fixture.componentRef.setInput('employee', { ...employee, type: 'partime' });
+    fixture.componentRef.setInput('attendances', [{ date: '2026-11-03', employee_id: 3, employee_name: employee.name,
+      employee_work_type: 'partime', expected_minutes: 240, paid_minutes: 240, break_minutes: 0, work_type: 'home_office', missing_text: 'REMOTO' }]);
+    fixture.detectChanges();
+    const duration = fixture.nativeElement.querySelector('span[title="Medio tiempo: 4 horas sin descuento por almuerzo"]');
+    expect(duration.textContent).toContain('4 h 00 min');
+    expect(duration.classList.contains('text-danger')).toBeFalse();
+    expect(fixture.componentInstance.workedMinutes).toBe(240);
   });
 
   it('counts computed dates as whole days even for short or missing shifts', () => {
@@ -245,5 +286,48 @@ describe('Independent employees and attendances', () => {
     expect(fixture.nativeElement.textContent).toContain('En curso');
     expect(fixture.nativeElement.textContent).toContain('8 h 00 min');
     expect(fixture.componentInstance.openPeriod).toBe('2026-11-01');
+    expect(fixture.nativeElement.querySelector('app-employee-sales-report')).toBeNull();
+    service.ordersSearch.and.returnValue(of({ items: [] }));
+    fixture.componentInstance.employee = { ...employee, tag_sales: 'JENNIFER' };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.fortnight-card:last-of-type + app-employee-sales-report')).not.toBeNull();
+    expect(service.ordersSearch).toHaveBeenCalledWith(3, currentSalesMonth());
+  });
+
+  it('calculates month to date in Lima, including the UTC month boundary', () => {
+    expect(currentSalesMonth(new Date('2026-12-01T03:00:00Z'))).toEqual({ start_date: '2026-11-01', end_date: '2026-11-30' });
+    expect(currentSalesMonth(new Date('2027-01-01T12:00:00Z'))).toEqual({ start_date: '2027-01-01', end_date: '2027-01-01' });
+  });
+
+  it('normalizes Shopify totals and computes two percent after excluding shipping', () => {
+    service.ordersSearch.and.returnValue(of({ items: [
+      { id: '1', name: '#1001', createdAt: '2026-11-15', totalPriceSet: { shopMoney: { amount: '120.50' } }, totalShippingPriceSet: { shopMoney: { amount: '20.50' } } },
+      { id: '2', name: '#1002', totalPriceSet: { shopMoney: { amount: '50.25' } } },
+    ] }));
+    const period = { start_date: '2026-11-01', end_date: '2026-11-30' };
+    TestBed.inject(ShopifyEmployeeSalesSource).load(3, period).subscribe(orders => {
+      expect(salesTotals(orders)).toEqual({ count: 2, total: 170.75, shipping: 20.5, sales: 150.25, rate: 2, commission: 3.01 });
+    });
+    expect(service.ordersSearch).toHaveBeenCalledWith(3, period);
+  });
+
+  it('automatically loads sales through the replaceable source and allows retrying failures', () => {
+    const source = { load: jasmine.createSpy().and.returnValue(throwError(() => new Error('Unavailable'))) };
+    TestBed.configureTestingModule({ providers: [{ provide: EMPLOYEE_SALES_SOURCE, useValue: source }] });
+    const fixture = TestBed.createComponent(EmployeeSalesReportComponent);
+    fixture.componentRef.setInput('employeeId', 3);
+    fixture.detectChanges();
+    expect(source.load).toHaveBeenCalledWith(3, currentSalesMonth());
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    source.load.and.returnValue(of([{ id: '1', name: '#1001', date: '2026-11-15', total: 110, shipping: 10 }]));
+    fixture.nativeElement.querySelector('[role="alert"] button').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.totals.commission).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('#1001');
+    expect(fixture.nativeElement.textContent).toContain('Comisión (2%)');
+    source.load.and.returnValue(of([]));
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No hay ventas');
   });
 });

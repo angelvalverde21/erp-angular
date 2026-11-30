@@ -8,7 +8,6 @@
       @if (collectionId) {
         <a class="button secondary icon-button" [routerLink]="path" title="Volver a colecciones" aria-label="Volver a colecciones"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
         <button type="button" class="button secondary" [disabled]="loading || saving" (click)="open('collection', workspace?.collection)"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar colección</button>
-        @if (view === 'dashboard' || view === 'processes' || view === 'photo-sessions') { <button type="button" class="button primary" [disabled]="loading || saving" (click)="open('process')"><i class="fa-solid fa-plus" aria-hidden="true"></i>{{ view === 'photo-sessions' ? 'Agregar sesión fotográfica' : 'Añadir manufactura' }}</button> }
       }
       @else { <button type="button" class="button primary" [disabled]="loading || !!error" (click)="open('collection')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Nueva colección</button> }
     </div>
@@ -27,15 +26,7 @@
       <div class="table-scroll"><table aria-label="Colecciones"><thead><tr><th>Colección</th><th>Estado</th><th>Procesos</th><th>Inicio</th><th>Cierre previsto</th><th>Acciones</th></tr></thead><tbody>
         @for (collection of collections; track collection.id) {
           <tr><td class="description-cell"><a class="collection-name" [routerLink]="collectionLink(collection.id)" [queryParams]="{ view: 'dashboard' }">{{ collection.name }}</a><small class="collection-description">{{ collection.description || 'Sin descripción' }}</small></td><td><span class="status" [attr.data-status]="collection.status">{{ statuses[collection.status] }}</span></td><td>{{ collection.processes_count }}</td><td>{{ (collection.starts_on | date:'dd/MM/yyyy') || '—' }}</td><td>{{ (collection.ends_on | date:'dd/MM/yyyy') || '—' }}</td><td><div class="row-actions">
-            <div ngbDropdown container="body" [placement]="['bottom-end', 'top-end']">
-              <button type="button" ngbDropdownToggle class="button secondary small-button" [id]="'collection-section-menu-' + collection.id" [attr.aria-label]="'Secciones de ' + collection.name"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Secciones</button>
-              <div ngbDropdownMenu class="collection-section-menu" [attr.aria-labelledby]="'collection-section-menu-' + collection.id">
-                @for (tab of tabs.slice(1); track tab.id) {
-                  <a ngbDropdownItem [routerLink]="collectionLink(collection.id)" [queryParams]="{ view: tab.id }"><i [class]="'fa-solid ' + tabIcons[tab.id]" aria-hidden="true"></i>{{ tab.name }}</a>
-                }
-              </div>
-            </div>
-            <a class="button secondary icon-button collection-dashboard-link" [routerLink]="collectionLink(collection.id)" [queryParams]="{ view: 'dashboard' }" title="Ver dashboard de la colección" [attr.aria-label]="'Ver dashboard de ' + collection.name"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a class="button secondary small-button collection-dashboard-link" [routerLink]="collectionLink(collection.id)" [queryParams]="{ view: 'dashboard' }" title="Ver dashboard de la colección" [attr.aria-label]="'Ver dashboard de ' + collection.name">Abrir<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </div></td></tr>
         } @empty { <tr><td colspan="7" class="empty"><p>{{ search || status ? 'No hay colecciones con estos filtros.' : 'Todavía no hay colecciones. Crea la primera para organizar sus procesos e inversión.' }}</p><button class="button primary" type="button" (click)="open('collection')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Crear colección</button></td></tr> }
       </tbody></table></div>
@@ -47,7 +38,7 @@
     @if (workspace; as w) {
       @if (!loading) {
         @for (section of [{ key: view }]; track section.key) {
-        <div class="collection-section">
+        <div class="collection-section" [class.manufacture-contained]="view === 'processes' || view === 'products'">
         @if (view === 'dashboard') {
           <section class="metrics" aria-label="Estado general de la colección">
             <button class="metric" (click)="navigate('purchases')"><span><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>Gasto previsto</span><strong>{{ w.summary.planned_expense == null ? 'Sin previsión' : (w.summary.planned_expense | currency:'PEN':'symbol':'1.2-2':'es-PE') }}</strong><small>Incluye gastos realizados y pedidos pendientes</small></button>
@@ -119,24 +110,31 @@
           <nav class="manufacture-subtabs" aria-label="Vistas de manufacturas">
             @for (tab of manufactureTabs; track tab.id) { <button type="button" [class.active]="view === 'processes' && manufactureTab === tab.id" [attr.aria-current]="view === 'processes' && manufactureTab === tab.id ? 'page' : null" (click)="selectManufacture(tab.id)"><i [class]="'fa-solid ' + tab.icon" aria-hidden="true"></i>{{ tab.name }}<span>{{ manufacturingCount(tab.kind) }}</span></button> }
           </nav>
-            <button type="button" class="button secondary collection-manufacture-products" [class.active]="view === 'products'" [attr.aria-current]="view === 'products' ? 'page' : null" [disabled]="!manufacturing.length" [title]="manufacturing.length ? 'Ver productos de las manufacturas' : 'Vincula una manufactura para ver sus productos'" (click)="navigate('products')"><i class="fa-solid fa-box" aria-hidden="true"></i>Ver productos ({{ w.products.length }})</button>
+            <div class="manufacture-navigation-actions">
+            <button type="button" class="button secondary collection-manufacture-products" [class.active]="view === 'products'" [attr.aria-current]="view === 'products' ? 'page' : null" [disabled]="!manufacturing.length" [title]="manufacturing.length ? 'Ver productos de las manufacturas' : 'Vincula una manufactura para ver sus productos'" (click)="navigate('products')"><i class="fa-solid fa-box" aria-hidden="true"></i>Ver productos ({{ w.products.length }})</button> <button type="button" class="button dark collection-add-manufacture" [disabled]="loading || saving" (click)="open('process')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Añadir</button></div>
           </div>
         }
         @if (view === 'processes' || view === 'photo-sessions') {
           @if (purchaseProcess; as process) {
             <button type="button" class="button secondary mb-3" (click)="purchaseProcess = null"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Volver a {{ processSectionTitle.toLocaleLowerCase() }}</button><section class="panel"><div class="section-heading"><div><h2>Compras · {{ process.name }}</h2><p>{{ process.collection_name }} · {{ kinds[process.kind] }}</p></div></div>
-              <app-purchase-index [purchases]="process.purchases" [purchaseable_type]="process.owner_type" [purchaseable_id]="process.owner_id" [productionName]="process.name" [productionSections]="process.stages" (purchasesChanged)="refreshPurchases()"></app-purchase-index>
+              <app-purchase-index [productionView]="true" [compactHeader]="true" [purchases]="process.purchases" [purchaseable_type]="process.owner_type" [purchaseable_id]="process.owner_id" [productionName]="process.kind === 'production' ? process.name : ''" [productionSections]="process.stages" [photoSource]="process.kind === 'photo_session' ? { kind: 'general', id: process.owner_id, name: 'Otros gastos', recipient_name: null } : null" (purchasesChanged)="refreshPurchases()"></app-purchase-index>
             </section>
           } @else if (view === 'photo-sessions' && !photoSessions.length) {
-            <section class="collection-photo-empty panel" aria-label="Sin sesiones fotográficas"><span class="empty-camera"><i class="fa-solid fa-camera" aria-hidden="true"></i></span><h2>Esta colección aún no tiene sesiones fotográficas</h2><p>Crea una sesión o vincula una existente para organizar sus participantes y gastos.</p><button type="button" class="button primary create-collection-photo" [disabled]="saving" (click)="open('process')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Crear sesión fotográfica</button></section>
+            <section class="collection-photo-empty panel" aria-label="Sin sesiones fotográficas"><span class="empty-camera"><i class="fa-solid fa-camera" aria-hidden="true"></i></span><h2>Esta colección aún no tiene sesiones fotográficas</h2><p>Crea una sesión o vincula una existente para organizar sus participantes y gastos.</p><button type="button" class="button dark create-collection-photo" [disabled]="saving" (click)="open('process')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Añadir</button></section>
           } @else {
+            @if (view === 'processes') {
+              <div class="manufacture-expense-totals" aria-label="Gastos de la pestaña de manufacturas seleccionada">
+                <div><span><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>Gasto previsto</span><strong>{{ manufactureExpenseTotals.planned | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</strong></div>
+                <div><span><i class="fa-solid fa-receipt" aria-hidden="true"></i>Gasto realizado</span><strong>{{ manufactureExpenseTotals.realized | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</strong></div>
+              </div>
+            }
             <div class="collection-process-toolbar">
               <div class="collection-process-heading"><div><h2>{{ processSectionTitle }} de la colección</h2><span class="collection-process-count" role="status">{{ filteredProcesses.length }} de {{ visibleProcesses.length }}</span></div>@if (view === 'photo-sessions') { <p>Organiza las sesiones y sus gastos.</p> }</div>
-              <form class="collection-process-search" role="search" aria-label="Buscar procesos de la colección" (ngSubmit)="searchProcesses()">
+              <div class="collection-process-tools" [class.photo-session-tools]="view === 'photo-sessions'"><form class="collection-process-search" role="search" aria-label="Buscar procesos de la colección" (ngSubmit)="searchProcesses()">
                 <label class="visually-hidden" for="collection-process-search">Buscar procesos por nombre, número, tipo, responsable o estado</label>
                 <div class="process-search-input"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="collection-process-search" type="search" name="processSearch" [(ngModel)]="processSearch" placeholder="Buscar proceso, responsable o estado…"><button type="button" class="close-dialog" aria-label="Limpiar búsqueda de procesos" [disabled]="!processSearch && !processSearchTerm" (click)="clearProcessSearch()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
                 <button type="submit" class="button primary"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Buscar</button>
-              </form>
+              </form>@if (view === 'photo-sessions') { <button type="button" class="button dark collection-add-photo" [disabled]="loading || saving" (click)="open('process')"><i class="fa-solid fa-plus" aria-hidden="true"></i>Añadir</button> }</div>
             </div>
             <div class="process-table-layout">
               <div class="process-data-scroll"><table class="process-table" [attr.aria-label]="processSectionTitle + ' de la colección'"><thead><tr><th>{{ view === 'photo-sessions' ? 'Sesión' : 'Manufactura' }}</th><th>Productos</th><th>Responsable</th><th>Fechas</th><th>Estado / avance</th><th>Gasto previsto</th><th>Gasto realizado</th><th>Pagado</th></tr></thead><tbody>
@@ -229,9 +227,11 @@
           </section>
         }
         @if (view === 'purchases') {
-          <div class="section-heading"><div><h2>Resumen de gastos</h2><p>Cada gasto conserva su proceso de origen y se contabiliza una sola vez.</p></div><button type="button" class="button secondary" [disabled]="loading" (click)="load()"><i class="fa-solid fa-rotate" aria-hidden="true"></i>Actualizar</button></div><app-photo-expense-summary [showHeading]="false" [sections]="expenseGroups" [purchaseTotals]="groupedExpenseTotals" [plannedTotals]="groupedPlannedExpenses" expenseLabel="Gasto realizado" /><h3 class="purchase-detail-heading">Detalle de gastos</h3><div class="table-scroll collection-purchase-detail"><table><thead><tr><th>Compra / proveedor</th><th>Fecha</th><th>Colección</th><th>Proceso</th><th>Gasto realizado</th><th>Pagado</th></tr></thead><tbody>@for (purchase of sortedPurchases; track purchase.id) { <tr><td>{{ purchase.reference || '#' + purchase.id }} · {{ purchase.supplier?.user?.name || purchase.supplier?.name || purchase.photo_recipient_name || 'Sin proveedor' }}@if (purchase.photo_source_kind || purchase.purchaseable_type === 'photo_session') { <small class="purchase-source-section">{{ purchase.photo_source_kind === 'photographer' ? 'Fotógrafos' : purchase.photo_source_kind === 'model' ? 'Modelos' : purchase.photo_source_kind === 'location' ? 'Locaciones' : purchase.photo_source_kind === 'task' ? 'Tareas' : 'Otros gastos' }}</small> }</td><td>{{ (purchase.purchase_start ? (purchase.purchase_start | date:'dd/MM/yyyy') : (purchase.created_at | date:'dd/MM/yyyy':'-0500')) || 'Sin fecha' }}</td><td>{{ purchase.collection_name }}</td><td><button type="button" class="button secondary small-button" (click)="navigate(processViewForId(purchase.process_id), purchase.collection_id)"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>{{ purchase.process_name }}</button></td><td>{{ (purchase.realized_expense ?? purchase.amount) | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</td><td>{{ purchase.paid | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</td></tr> } @empty { <tr><td colspan="6">Las compras de tus procesos aparecerán aquí.</td></tr> }</tbody></table></div>
+          <div class="section-heading"><div><h2>Resumen de gastos</h2><p>Cada gasto conserva su proceso de origen y se contabiliza una sola vez.</p></div><button type="button" class="button secondary" [disabled]="loading" (click)="load()"><i class="fa-solid fa-rotate" aria-hidden="true"></i>Actualizar</button></div><app-photo-expense-summary [showHeading]="false" [sections]="expenseGroups" [purchaseTotals]="groupedExpenseTotals" [plannedTotals]="groupedPlannedExpenses" expenseLabel="Gasto realizado" />
         }
         @if (view === 'sales') {
+          <app-collection-sales-report [collectionId]="w.collection.id" [defaultFrom]="w.collection.starts_on" />
+          <details><summary>Atribución por manufactura y cobros</summary>
           <div class="section-heading"><div><h2>Ventas y cobros</h2><p>Atribuye las unidades de una venta a la manufactura que las originó.</p></div><button class="button primary" [disabled]="!manufacturing.length" (click)="open('sale')"><i class="fa-solid fa-receipt" aria-hidden="true"></i>Atribuir venta</button></div>
           <div class="table-scroll"><table aria-label="Ventas y cobros de la colección"><thead><tr><th>Pedido / producto</th><th>Manufactura de origen</th><th>Unidades</th><th>Venta neta</th><th>Cobrado neto</th><th>Movimientos</th><th>Acciones</th></tr></thead><tbody>
             @for (sale of w.sales; track sale.id) {
@@ -240,6 +240,7 @@
               </td><td><div class="row-actions"><button type="button" class="button secondary icon-button" (click)="open('receipt', sale)" title="Registrar cobro o devolución" aria-label="Registrar cobro o devolución"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i></button><button type="button" class="button danger icon-button" [disabled]="saving || sale.receipts.length" (click)="removeSale(sale)" title="Retirar atribución" aria-label="Retirar atribución"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button></div></td></tr>
             } @empty { <tr><td colspan="7" class="empty">Atribuye las unidades de un pedido a una producción u orden vinculada para registrar sus ventas y cobros.</td></tr> }
           </tbody></table></div>
+          </details>
         }
         </div>
         }

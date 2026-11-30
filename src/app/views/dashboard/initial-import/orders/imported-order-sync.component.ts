@@ -43,7 +43,7 @@ export class ImportedOrderSyncComponent implements OnChanges, OnDestroy {
   private adopt(update: ImportedOrderUpdate): void {
     this.polling?.unsubscribe(); this.update = update; this.pollError = false;
     if (!this.active) return;
-    this.polling = timer(0, 3000).pipe(exhaustMap(() => this.service.orderUpdate(update.id).pipe(catchError(() => { this.pollError = true; return EMPTY; }))), takeUntil(this.runChanged$)).subscribe(response => {
+    this.polling = timer(0, 3000).pipe(exhaustMap(() => this.service.advanceOrderUpdate(update.id).pipe(catchError(() => { this.pollError = true; return EMPTY; }))), takeUntil(this.runChanged$)).subscribe(response => {
       this.update = response.data; this.pollError = false;
       if (!this.active) {
         this.polling?.unsubscribe();

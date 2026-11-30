@@ -12,6 +12,7 @@
   },
   "scripts": {
     "ng": "ng",
+    "import:worker": "node scripts/ensure-import-worker.cjs",
     "start": "ng serve -o",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

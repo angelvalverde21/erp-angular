@@ -21,7 +21,7 @@
     } @else if (error) {
     <div class="production-empty" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><h3>No pudimos cargar las órdenes</h3><p>{{ error }}</p><button type="button" class="manufacture-secondary-action" (click)="manufacturesInit()">Reintentar</button></div>
     } @else if (manufactures.length) {
-    <app-manufacture-order-index [manufactures]="manufactures"></app-manufacture-order-index>
+    <app-manufacture-order-index [manufactures]="manufactures" (deleted)="removeOrder($event)"></app-manufacture-order-index>
     } @else {
     <div class="production-empty"><i class="fa-solid fa-cart-flatbed" aria-hidden="true"></i><h3>No hay órdenes para mostrar</h3><p>Prueba con otros filtros o crea una orden de compra para comenzar.</p><a class="manufacture-primary-action" [routerLink]="['./create']">Crear orden de compra</a></div>
     }

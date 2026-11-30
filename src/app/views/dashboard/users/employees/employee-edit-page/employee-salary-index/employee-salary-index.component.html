@@ -42,4 +42,7 @@
       }
     </section>
   }
+  @if (employee.tag_sales) {
+    <app-employee-sales-report [employeeId]="employee.id"></app-employee-sales-report>
+  }
 }

@@ -54,7 +54,8 @@
         </div>
       </label>
       <label class="personnel-field"><span class="personnel-label">Etiqueta de ventas <small>Shopify · opcional</small></span>
-        <input class="form-control" formControlName="tag_sales" placeholder="Ej. VENTAS_MARIA">
+        <input class="form-control" formControlName="tag_sales" placeholder="Ej. MARIA, VENTA MARIA">
+        <small>Separa las etiquetas con comas. Se incluyen pedidos con cualquiera de ellas, sin duplicarlos.</small>
       </label>
       <label class="personnel-field"><span class="personnel-label">Estado laboral</span>
         <select class="form-select" formControlName="status"><option [ngValue]="true">Activo</option><option [ngValue]="false">Inactivo</option></select>

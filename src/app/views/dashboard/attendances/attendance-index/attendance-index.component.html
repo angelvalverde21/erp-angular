@@ -30,7 +30,8 @@
             [class.warning]="row.is_late || row.incomplete" [class.danger]="row.missing">{{ state(row) }}</span></td>
           <td>
             @let minutes = row.paid_minutes ?? row.minutes_computed;
-            <span [class.text-success]="minutes != null && minutes > 480" [class.text-danger]="minutes != null && minutes < 480" [title]="row.break_skipped ? 'Sin descuento por descanso: excepción registrada manualmente' : 'Descanso descontado: ' + (row.break_minutes ?? 0) + ' min'">{{ duration(minutes) }}</span>
+            @let expected = row.expected_minutes ?? (row.employee_work_type === 'partime' ? 240 : 480);
+            <span [class.text-success]="minutes != null && minutes > expected" [class.text-danger]="minutes != null && minutes < expected" [title]="row.employee_work_type === 'partime' ? 'Medio tiempo: 4 horas sin descuento por almuerzo' : row.break_skipped ? 'Sin descuento por descanso: excepción registrada manualmente' : 'Descanso descontado: ' + (row.break_minutes ?? 0) + ' min'">{{ duration(minutes) }}</span>
           </td>
           <td class="text-end attendance-adjustment">
             @let adjustment = row.salary_extra;

@@ -11,12 +11,12 @@ import { IdentitySelectedComponent } from '../../../identities/identity-selected
 })
 export class EmployeeFormComponent {
   @Input({ required: true }) form!: FormGroup;
-  @Input() roles: any[] = [];
+  @Input() set roles(roles: any[]) {
+    this.roleOptions = roles.map(role => typeof role === 'string' ? role : role.name);
+  }
   @Input() cards = false;
 
-  get roleOptions(): string[] {
-    return this.roles.map(role => typeof role === 'string' ? role : role.name);
-  }
+  roleOptions: string[] = [];
 
   invalid(field: string): boolean {
     const control = this.form.get(field);

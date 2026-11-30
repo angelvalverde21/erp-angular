@@ -24,7 +24,7 @@ describe('Imported Shopify order browser', () => {
   const detail: ImportedOrderDetail = { order: { ...order, payload: { note: 'Nota del pedido' } }, run: list.run!, items: [], related: { transactions: [], fulfillments: [], refunds: [], shipping_lines: [], discounts: [], addresses: [], metafields: [], fulfillment_items: [], fulfillment_events: [], refund_items: [], refund_shipping_lines: [], refund_adjustments: [] }, event_counts: { all: 1, comments: 0, system: 1 }, shopify_url: 'https://example.myshopify.com/admin/orders/100' };
   beforeEach(() => {
     query = new BehaviorSubject(convertToParamMap({ timeline: 'unavailable', q: '#100', page: '1' }));
-    service = jasmine.createSpyObj('ImportedOrdersService', ['list', 'detail', 'events', 'attachment', 'findNewOrders', 'orderUpdate']);
+    service = jasmine.createSpyObj('ImportedOrdersService', ['list', 'detail', 'events', 'attachment', 'findNewOrders', 'orderUpdate', 'advanceOrderUpdate']);
     service.list.and.returnValue(of({ data: list })); service.detail.and.returnValue(of({ data: detail }));
     service.events.and.returnValue(of({ data: { items: [basic], pagination: { page: 1, last_page: 1, total: 1 } } }));
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ImportedOrdersService, useValue: service }, { provide: ActivatedRoute, useValue: { queryParamMap: query, paramMap: of(convertToParamMap({ id: '7' })), snapshot: { queryParams: {}, params: { id: '7' }, data: {}, url: [] } } }] });
@@ -160,25 +160,35 @@ describe('Imported Shopify order browser', () => {
     expect(fixture.nativeElement.querySelector('.thumbnail')).toBeNull(); expect(fixture.nativeElement.textContent).toContain('Sin imagen');
     fixture.destroy();
   });
-  it('starts only one search, polls the background import and refreshes the list on completion', fakeAsync(() => {
+  it('prepares and advances the direct search without waiting for a queue worker', fakeAsync(() => {
+    service.advanceOrderUpdate.and.returnValue(of({ data: update }));
+    const fixture = TestBed.createComponent(ImportedOrderSyncComponent);
+    fixture.componentRef.setInput('run', list.run); fixture.componentRef.setInput('initialUpdate', update); fixture.detectChanges(); tick(0); fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button.textContent).toContain('Preparando'); expect(button.querySelector('.fa-spin')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Preparando la consulta a Shopify');
+    service.advanceOrderUpdate.and.returnValue(of({ data: { ...update, status: 'scanning' } })); tick(3000); fixture.detectChanges();
+    expect(button.textContent).toContain('Buscando pedidos'); expect(button.querySelector('.fa-spin')).not.toBeNull(); fixture.destroy();
+  }));
+  it('starts only one search, advances directly and refreshes the list on completion', fakeAsync(() => {
     const pending = new Subject<any>(); service.findNewOrders.and.returnValue(pending);
-    service.orderUpdate.and.returnValues(of({ data: { ...update, status: 'importing', checked_orders: 5, added_orders: 3, total_tasks: 9 } }), of({ data: { ...update, status: 'completed', added_orders: 3, completed_tasks: 9, total_tasks: 9, completed_at: '2026-11-17T10:01:00Z' } }));
+    service.advanceOrderUpdate.and.returnValues(of({ data: { ...update, status: 'importing', checked_orders: 5, added_orders: 3, total_tasks: 9 } }), of({ data: { ...update, status: 'completed', added_orders: 3, completed_tasks: 9, total_tasks: 9, completed_at: '2026-11-17T10:01:00Z' } }));
     const fixture = TestBed.createComponent(ImportedOrderSyncComponent); fixture.componentRef.setInput('run', list.run); fixture.detectChanges();
     const finished = spyOn(fixture.componentInstance.finished, 'emit');
     fixture.componentInstance.start(); fixture.componentInstance.start(); expect(service.findNewOrders).toHaveBeenCalledOnceWith('run-1');
     pending.next({ data: update }); pending.complete(); tick(0); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Importando pedidos'); expect(fixture.nativeElement.querySelector('button').disabled).toBeTrue();
     tick(3000); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('3 pedidos nuevos importados'); expect(finished).toHaveBeenCalledTimes(1);
-    tick(6000); expect(service.orderUpdate).toHaveBeenCalledTimes(2); fixture.destroy();
+    tick(6000); expect(service.advanceOrderUpdate).toHaveBeenCalledTimes(2); expect(service.orderUpdate).not.toHaveBeenCalled(); fixture.destroy();
   }));
   it('recovers progress polling after a connection error and reports a search with no new orders', fakeAsync(() => {
-    service.orderUpdate.and.returnValues(throwError(() => new Error('offline')), of({ data: { ...update, status: 'completed', completed_at: '2026-11-17T10:01:00Z' } }));
+    service.advanceOrderUpdate.and.returnValues(throwError(() => new Error('offline')), of({ data: { ...update, status: 'completed', completed_at: '2026-11-17T10:01:00Z' } }));
     const fixture = TestBed.createComponent(ImportedOrderSyncComponent); fixture.componentRef.setInput('run', list.run); fixture.componentRef.setInput('initialUpdate', update); fixture.detectChanges();
-    tick(0); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('No se pudo actualizar el progreso');
+    tick(0); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Se interrumpió la conexión');
     tick(3000); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('No hay pedidos nuevos pendientes'); expect(fixture.componentInstance.pollError).toBeFalse(); fixture.destroy();
   }));
   it('cancels the old progress request when changing import executions', fakeAsync(() => {
-    const pending = new Subject<any>(); service.orderUpdate.and.returnValue(pending);
+    const pending = new Subject<any>(); service.advanceOrderUpdate.and.returnValue(pending);
     const fixture = TestBed.createComponent(ImportedOrderSyncComponent); fixture.componentRef.setInput('run', list.run); fixture.componentRef.setInput('initialUpdate', update); fixture.detectChanges();
     tick(0); expect(pending.observed).toBeTrue();
     fixture.componentRef.setInput('run', { ...list.run!, id: 'another-run' }); fixture.componentRef.setInput('initialUpdate', null); fixture.detectChanges();

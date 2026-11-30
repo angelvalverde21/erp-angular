@@ -1,7 +1,7 @@
 ﻿<main class="orders-page packing-page">
   <header class="page-heading">
     <div><span class="eyebrow">PRIMERA IMPORTACIÓN</span><h1>Pedidos importados</h1><p>Identifica qué preparar y revisa las prendas, cantidades y el pago de cada pedido.</p></div>
-    <a class="button" routerLink="../shopify"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i>Ver importación</a>
+    <a class="button" routerLink="../shopify"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i>Importación completa</a>
   </header>
   @if (data; as result) {
     <app-imported-order-sync [run]="result.run" [initialUpdate]="result.order_update || null" (finished)="retry()" />

@@ -67,6 +67,8 @@ export class ManufactureOrderIndexPageComponent implements OnInit, OnDestroy {
       });
   }
 
+  removeOrder(id: number): void { this.manufactures = this.manufactures.filter(order => order.id !== id); }
+
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();

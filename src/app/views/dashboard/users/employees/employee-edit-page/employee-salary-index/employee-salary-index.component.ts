@@ -4,10 +4,11 @@ import { ActivatedRoute } from '@angular/router';
 import { finalize, Subject, takeUntil } from 'rxjs';
 import { EmployeeService } from '../../employee.service';
 import { AttendanceIndexComponent } from '../../../../attendances/attendance-index/attendance-index.component';
+import { EmployeeSalesReportComponent } from '../../employee-sales-report.component';
 
 @Component({
   selector: 'app-employee-salary-index',
-  imports: [CurrencyPipe, DatePipe, AttendanceIndexComponent],
+  imports: [CurrencyPipe, DatePipe, AttendanceIndexComponent, EmployeeSalesReportComponent],
   templateUrl: './employee-salary-index.component.html',
   styleUrl: './employee-salary-index.component.scss',
 })

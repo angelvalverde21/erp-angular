@@ -11,7 +11,7 @@
     </tr></thead>
     <tbody>
       @for (manufacture of manufactures; track manufacture.id) {
-      <tr app-manufacture-order-index-row [manufacture]="manufacture"></tr>
+      <tr app-manufacture-order-index-row [manufacture]="manufacture" (deleted)="deleted.emit($event)"></tr>
       }
     </tbody>
   </table>

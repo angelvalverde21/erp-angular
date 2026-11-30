@@ -12,4 +12,5 @@ export class ImportedOrdersService extends BaseCrudDashboardService {
   attachment(order: number, attachment: number) { return this.http.get(`${this.baseUrl}/${order}/attachments/${attachment}`, { responseType: 'blob' }); }
   findNewOrders(runId: string) { return this.http.post<{ data: ImportedOrderUpdate }>(`${this.baseUrl}/updates`, { run_id: runId }); }
   orderUpdate(id: number) { return this.http.get<{ data: ImportedOrderUpdate }>(`${this.baseUrl}/updates/${id}`); }
+  advanceOrderUpdate(id: number) { return this.http.post<{ data: ImportedOrderUpdate }>(`${this.baseUrl}/updates/${id}/advance`, {}); }
 }

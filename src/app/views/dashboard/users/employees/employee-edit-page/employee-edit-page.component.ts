@@ -21,6 +21,7 @@ import { CommonModule } from '@angular/common';
 import { AttendanceIndexComponent } from '../../../attendances/attendance-index/attendance-index.component';
 import { EmployeeWidgetComponent } from './employee-widget/employee-widget.component';
 import { HeadSearchComponent } from '../../../../shared/components/head-search/head-search.component';
+import { currentSalesMonth } from '../employee-sales-report.service';
 
 @Component({
   selector: 'app-employee-edit-page',
@@ -94,6 +95,8 @@ export class EmployeeEditPageComponent implements OnInit, OnDestroy {
   }
 
   orders: any[] = [];
+
+  salesReportDates: { start_date: string; end_date: string } | null = null;
 
   loadingOrders: boolean = false;
   
@@ -203,6 +206,7 @@ export class EmployeeEditPageComponent implements OnInit, OnDestroy {
   }
 
   openVerticallyCentered(content: TemplateRef<any>) {
+    this.salesReportDates = currentSalesMonth();
     this.modal = this.modalService.open(content, { centered: true, size: 'xl' });
   }
 

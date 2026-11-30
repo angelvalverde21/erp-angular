@@ -1,3 +1,4 @@
+import { CollectionSalesReportComponent } from './collection-sales-report.component';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +13,7 @@ import { PhotoExpenseSummaryComponent } from '../photo-sessions/expenses/photo-e
 import { todayInLima } from '@shared/components/delivery-tracking/delivery-tracking.model';
 
 @Component({
-  selector: 'app-collections', standalone: true, imports: [PhotoExpenseSummaryComponent, FormsModule, NgbDropdownModule, RouterLink, CurrencyPipe, DatePipe, PurchaseIndexComponent],
+  selector: 'app-collections', standalone: true, imports: [CollectionSalesReportComponent, PhotoExpenseSummaryComponent, FormsModule, NgbDropdownModule, RouterLink, CurrencyPipe, DatePipe, PurchaseIndexComponent],
   templateUrl: './collections.component.html', styleUrl: './collections.component.scss',
 })
 export class CollectionsComponent implements OnInit, OnDestroy {
@@ -84,6 +85,13 @@ export class CollectionsComponent implements OnInit, OnDestroy {
   readonly manufactureTabs = [{ id: 'orders' as const, kind: 'order', name: 'Órdenes de compra', icon: 'fa-clipboard-list' },
     { id: 'productions' as const, kind: 'production', name: 'Producciones', icon: 'fa-industry' }];
   get selectedManufactures(): CollectionProcess[] { return this.manufacturing.filter(process => process.kind === (this.manufactureTab === 'orders' ? 'order' : 'production')); }
+  get manufactureExpenseTotals(): { planned: number; realized: number } {
+    const totals = this.selectedManufactures.reduce((sum, process) => ({
+      planned: sum.planned + Math.round(this.processPlannedExpense(process) * 100),
+      realized: sum.realized + Math.round(Number(process.realized_expense ?? process.purchases_amount ?? 0) * 100),
+    }), { planned: 0, realized: 0 });
+    return { planned: totals.planned / 100, realized: totals.realized / 100 };
+  }
   manufacturingCount(kind: string): number { return this.manufacturing.filter(process => process.kind === kind).length; }
   selectManufacture(tab: 'orders' | 'productions'): void {
     this.manufactureTab = tab; this.clearProcessSearch(); this.purchaseProcess = null; this.navigate('processes');

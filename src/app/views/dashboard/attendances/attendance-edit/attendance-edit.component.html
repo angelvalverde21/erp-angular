@@ -24,10 +24,14 @@
     </label>
     </div>
     }
+    @if (attendance?.employee_work_type === 'partime') {
+      <small class="personnel-wide">Medio tiempo: jornada de 4 horas sin descuento por almuerzo.</small>
+    } @else {
     <label class="personnel-check personnel-wide">
       <input type="checkbox" formControlName="break_skipped">
       <span><strong>No tomó descanso</strong><small>Actívalo solo si el empleado lo comunicó. Se contará la hora que normalmente se descuenta por descanso.</small></span>
     </label>
+    }
     <label class="personnel-field personnel-wide"><span class="personnel-label">Observación</span>
       <textarea class="form-control" rows="3" maxlength="250" formControlName="comment" placeholder="Motivo del registro o de la corrección"></textarea>
     </label>

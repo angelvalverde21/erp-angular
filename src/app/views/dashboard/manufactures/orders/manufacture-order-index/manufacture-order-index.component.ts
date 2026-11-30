@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { ManufactureOrderIndexRowComponent } from '../manufacture-order-index-row/manufacture-order-index-row.component';
 
 @Component({
@@ -12,5 +12,6 @@ import { ManufactureOrderIndexRowComponent } from '../manufacture-order-index-ro
 export class ManufactureOrderIndexComponent {
 
   @Input() manufactures: any; 
+  @Output() deleted = new EventEmitter<number>();
 
 }

@@ -27,7 +27,7 @@
     </div>
     <div class="modal-body">
 
-        <app-head-search [show_date]="true" (emitParams)="receiveParams($event)" [box_search]="false"></app-head-search>
+        <app-head-search [show_date]="true" [initialDates]="salesReportDates" (emitParams)="receiveParams($event)" [box_search]="false"></app-head-search>
 
         @if(loadingOrders){
         <app-loading></app-loading>

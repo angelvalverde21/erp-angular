@@ -42,6 +42,15 @@ describe('First Shopify import', () => {
     expect(fixture.componentInstance.saving).toBeFalse();
     fixture.destroy();
   });
+  it('disables the full import after the first completed import', () => {
+    service.state.and.returnValue(of({ data: { checks: [{ label: 'Listo', ready: true }], runs: [{ ...run, status: 'completed' } as any] } }));
+    const fixture = TestBed.createComponent(InitialShopifyImportComponent); fixture.detectChanges();
+    expect(fixture.componentInstance.canStart).toBeFalse();
+    fixture.componentInstance.start();
+    expect(service.startImport).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Importación completada');
+    fixture.destroy();
+  });
   it('polls active work and stops polling completed imports', fakeAsync(() => {
     service.state.and.returnValue(of({ data: { checks: [], runs: [run as any] } }));
     const fixture = TestBed.createComponent(InitialShopifyImportComponent); fixture.detectChanges();

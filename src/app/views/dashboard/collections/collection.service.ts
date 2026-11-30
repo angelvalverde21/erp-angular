@@ -1,3 +1,4 @@
+import { CollectionSalesReport } from './collection-sales-report.model';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BaseCrudDashboardService } from '../base-crud-dashboard.service';
@@ -10,6 +11,7 @@ export class CollectionService extends BaseCrudDashboardService {
     return this.http.get<{ data: CollectionRecord[]; current_page: number; last_page: number; total: number }>(this.baseUrl, { params: { page, ...(q ? { q } : {}), ...(status ? { status } : {}) } });
   }
   workspace(id: number) { return this.http.get<{ data: CollectionWorkspace }>(`${this.baseUrl}/${id}`); }
+  salesReport(id: number, filters: { from: string; to: string; q: string; page: number; group_by?: 'variant' }) { return this.http.get<{ data: CollectionSalesReport }>(`${this.baseUrl}/${id}/sales-report`, { params: filters }); }
   options(kind: string, q = '') { return this.http.get<{ data: any[] }>(`${this.baseUrl}/options`, { params: { kind, q } }); }
   createCollection(data: object) { return this.http.post<{ data: CollectionRecord }>(this.baseUrl, data); }
   saveCollection(id: number, data: object) { return this.http.put(`${this.baseUrl}/${id}`, data); }

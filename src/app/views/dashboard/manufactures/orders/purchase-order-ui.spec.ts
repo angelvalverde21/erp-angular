@@ -18,6 +18,8 @@ import { ManufactureOrderCreateComponent } from './manufacture-order-create/manu
 import { ManufactureOrderEditComponent } from './manufacture-order-edit-page/manufacture-order-edit/manufacture-order-edit.component';
 import { ManufactureOrderKardexIndexComponent } from './manufacture-order-edit-page/manufacture-order-kardex-index/manufacture-order-kardex-index.component';
 import { OrderWidgetComponent } from './manufacture-order-edit-page/order-widget/order-widget.component';
+import { By } from '@angular/platform-browser';
+import { ButtonMenuComponent } from '../../../shared/components/buttons/button-menu/button-menu.component';
 
 registerLocaleData(localeEsPe);
 
@@ -31,6 +33,7 @@ describe('Purchase order screens', () => {
   let update: jasmine.Spy;
   let updateVariant: jasmine.Spy;
   let movementIndex: jasmine.Spy;
+  let destroy: jasmine.Spy;
 
   beforeEach(async () => {
     listing = new Subject();
@@ -42,6 +45,7 @@ describe('Purchase order screens', () => {
     update = jasmine.createSpy('update').and.returnValue(saving);
     updateVariant = jasmine.createSpy('updateVariant').and.returnValue(variantUpdate);
     movementIndex = jasmine.createSpy('movementIndex').and.returnValue(movements);
+    destroy = jasmine.createSpy('destroy');
     spyOn(Swal, 'fire').and.resolveTo({ isConfirmed: false, isDenied: false, isDismissed: true });
 
     await TestBed.configureTestingModule({
@@ -52,7 +56,7 @@ describe('Purchase order screens', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: BaseService, useValue: { store: 'sorelle', storeName: 'sorelle' } },
-        { provide: ManufactureOrderService, useValue: { index, store, update } },
+        { provide: ManufactureOrderService, useValue: { index, store, update, destroy } },
         { provide: SupplierService, useValue: { index: () => of({ data: [] }) } },
         { provide: ManufactureVariantService, useValue: { setManufactureId: jasmine.createSpy(), index: () => of({ data: [] }), update: updateVariant } },
         { provide: ManufactureKardexService, useValue: { setManufactureId: jasmine.createSpy(), index: movementIndex } },
@@ -88,6 +92,30 @@ describe('Purchase order screens', () => {
     expect(element.querySelector('.manufacture-collection-badge')?.getAttribute('href')).toBe('/sorelle/dashboard/collections/1?view=processes');
   });
 
+  it('confirms deletion and removes only the successfully deleted order from the list', async () => {
+    const pending = new Subject<unknown>(); destroy.and.returnValue(pending);
+    (Swal.fire as jasmine.Spy).and.resolveTo({ isConfirmed: true, isDenied: false, isDismissed: false });
+    const fixture = TestBed.createComponent(ManufactureOrderIndexPageComponent); fixture.detectChanges();
+    listing.next({ data: [{ id: 41, name: 'Borrador' }, { id: 42, name: 'Otra orden' }] }); listing.complete(); fixture.detectChanges();
+    const menu = fixture.debugElement.query(By.directive(ButtonMenuComponent)).componentInstance as ButtonMenuComponent;
+    menu.deleteRequested.emit(); await fixture.whenStable(); fixture.detectChanges();
+    expect(destroy).toHaveBeenCalledOnceWith(41); expect(fixture.componentInstance.manufactures.length).toBe(2); expect(menu.deleting).toBeTrue();
+    pending.next({ data: { deleted: true } }); pending.complete(); fixture.detectChanges();
+    expect(fixture.componentInstance.manufactures.map(order => order.id)).toEqual([42]);
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1); fixture.destroy();
+  });
+  it('keeps an order when confirmation is cancelled or the server rejects deletion', async () => {
+    const fixture = TestBed.createComponent(ManufactureOrderIndexPageComponent); fixture.detectChanges();
+    listing.next({ data: [{ id: 41, name: 'Orden con recepción' }] }); listing.complete(); fixture.detectChanges();
+    const menu = fixture.debugElement.query(By.directive(ButtonMenuComponent)).componentInstance as ButtonMenuComponent;
+    menu.deleteRequested.emit(); await fixture.whenStable(); expect(destroy).not.toHaveBeenCalled();
+    const pending = new Subject<unknown>(); destroy.and.returnValue(pending);
+    (Swal.fire as jasmine.Spy).and.resolveTo({ isConfirmed: true, isDenied: false, isDismissed: false });
+    menu.deleteRequested.emit(); await fixture.whenStable();
+    pending.error({ error: { errors: { order: ['La orden tiene recepciones registradas.'] } } }); fixture.detectChanges();
+    expect(Swal.fire).toHaveBeenCalledWith('No se pudo eliminar', 'La orden tiene recepciones registradas.', 'error');
+    expect(menu.deleting).toBeFalse(); expect(fixture.componentInstance.manufactures.length).toBe(1); fixture.destroy();
+  });
   it('shows three top cards with estimated cost inside Ordered products', async () => {
     const fixture = TestBed.createComponent(OrderWidgetComponent);
     fixture.componentRef.setInput('summary', {});
