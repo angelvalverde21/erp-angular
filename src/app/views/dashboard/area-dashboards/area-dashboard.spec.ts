@@ -68,11 +68,14 @@ describe('Dashboards by area', () => {
     fixture.componentRef.setInput('summary', { available: true, start_date: '2026-11-01', end_date: '2026-11-15', computed_through: '2026-11-14', is_provisional: false,
       employee_count: 2, calculated_count: 1, pending_count: 1, total_net: null,
       totals: { base: 825, discounts: 0, extras: 0, net: 825 },
-      items: [{ id: 1, name: 'Marina', payroll_uses_attendance: false, amounts: { base: 825, discounts: 0, extras: 0, net: 825 }, pending_reason: null },
-        { id: 2, name: 'Pendiente', payroll_uses_attendance: true, amounts: null, pending_reason: 'Sin sueldo configurado' }] });
+      items: [{ id: 2, name: 'Pendiente', payroll_uses_attendance: true, amounts: null, pending_reason: 'Sin sueldo configurado' },
+        { id: 1, name: 'Marina', payroll_uses_attendance: false, amounts: { base: 825, discounts: 0, extras: 0, net: 825 }, pending_reason: null }] });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Quincena íntegra');
-    expect(fixture.nativeElement.textContent).toContain('Sin sueldo configurado');
+    expect(fixture.nativeElement.querySelector('tbody tr:last-child td:first-child').textContent).toContain('Sin sueldo');
+    expect(fixture.nativeElement.querySelector('.payroll-pending').getAttribute('title')).toBe('Sin sueldo configurado');
+    expect(fixture.nativeElement.querySelector('.payroll-pending-count').textContent).toContain('1 pendiente');
+    expect(fixture.nativeElement.querySelector('.payroll-warning')).toBeNull();
     expect(fixture.nativeElement.querySelector('.payroll-total').textContent).toContain('Total calculado');
     expect(fixture.nativeElement.querySelector('.payroll-total strong').textContent).toContain('825.00');
     expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/sorelle/dashboard/users/employees/1');

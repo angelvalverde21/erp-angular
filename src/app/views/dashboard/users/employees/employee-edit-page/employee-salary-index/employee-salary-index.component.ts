@@ -5,6 +5,8 @@ import { finalize, Subject, takeUntil } from 'rxjs';
 import { EmployeeService } from '../../employee.service';
 import { AttendanceIndexComponent } from '../../../../attendances/attendance-index/attendance-index.component';
 import { EmployeeSalesReportComponent } from '../../employee-sales-report.component';
+import { attendancePeriodPay } from '../../../../attendances/attendance-index/attendance-pay.model';
+import { dashboardRoles } from '../../../../area-dashboards/dashboard.model';
 
 @Component({
   selector: 'app-employee-salary-index',
@@ -18,6 +20,11 @@ export class EmployeeSalaryIndexComponent implements OnInit, OnDestroy {
   loading = false;
   error = '';
   openPeriod = '';
+  isMonthEnd = false;
+  get showTotalPay(): boolean {
+    return this.isMonthEnd && dashboardRoles().includes('ceo') && (this.employee?.roles ?? []).includes('sales');
+  }
+  periodNet(period: any): number | null { return attendancePeriodPay(this.employee, period.attendances ?? [])?.net ?? null; }
   private employeeId = 0;
   private readonly destroy$ = new Subject<void>();
 
@@ -41,6 +48,7 @@ export class EmployeeSalaryIndexComponent implements OnInit, OnDestroy {
       next: response => {
         this.employee = response.data.employee;
         this.periods = response.data.periods;
+        this.isMonthEnd = response.data.is_month_end === true;
         if (!this.openPeriod) this.openPeriod = this.periods[0]?.id ?? '';
       },
       error: () => this.error = 'No se pudieron cargar las últimas quincenas. Inténtalo nuevamente.',

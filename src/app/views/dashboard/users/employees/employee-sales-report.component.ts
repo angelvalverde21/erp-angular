@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Component, inject, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Subscription } from 'rxjs';
 import { currentSalesMonth, EMPLOYEE_SALES_SOURCE, EmployeeSale, salesTotals } from './employee-sales-report.service';
@@ -11,7 +11,9 @@ import { currentSalesMonth, EMPLOYEE_SALES_SOURCE, EmployeeSale, salesTotals } f
     <section class="personnel-card mb-3" aria-label="Reporte de ventas del mes">
       <header class="personnel-card-header">
         <div><span class="personnel-eyebrow">Mes en curso</span><h2>Reporte de ventas</h2>
-          <p>{{ period.start_date | date:'dd/MM/yyyy' }} al {{ period.end_date | date:'dd/MM/yyyy' }}</p></div>
+          <p>{{ period.start_date | date:'dd/MM/yyyy' }} al {{ period.end_date | date:'dd/MM/yyyy' }}</p>
+          @if (salesTags) { <p>Etiquetas de búsqueda: <strong>{{ salesTags }}</strong></p> }
+        </div>
         <button class="personnel-button" type="button" [disabled]="loading" (click)="load()">Actualizar ventas</button>
       </header>
       @if (loading) {
@@ -26,6 +28,18 @@ import { currentSalesMonth, EMPLOYEE_SALES_SOURCE, EmployeeSale, salesTotals } f
           <div><span>Comisión (2%)</span><strong>{{ totals.commission | currency:'PEN':'symbol':'1.2-2' }}</strong></div>
         </div>
         <div class="personnel-card-footer"><span class="personnel-muted">Comisión = (total cobrado − envíos) × 2%. Se muestra por separado del pago por asistencias.</span></div>
+        @if (showTotalPay) {
+          <section class="p-3" aria-label="Pago total de fin de mes">
+            <h3 class="fs-6">Pago total de fin de mes</h3>
+            @if (totalPay !== null) {
+              <div class="fortnight-metrics">
+                <div><span>Neto por asistencias de la quincena</span><strong>{{ attendancePay | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</strong></div>
+                <div><span>Comisión mensual (2%)</span><strong>{{ totals.commission | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</strong></div>
+                <div><span>Total a pagar</span><strong class="text-success">{{ totalPay | currency:'PEN':'symbol':'1.2-2':'es-PE' }}</strong></div>
+              </div>
+            } @else { <p>Faltan importes de asistencias para calcular el pago total.</p> }
+          </section>
+        }
         @if (orders.length) {
           <details class="p-3"><summary>Ver {{ orders.length }} pedidos</summary>
             <div class="table-responsive mt-3"><table class="table mb-0">
@@ -46,6 +60,13 @@ import { currentSalesMonth, EMPLOYEE_SALES_SOURCE, EmployeeSale, salesTotals } f
 })
 export class EmployeeSalesReportComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) employeeId!: number;
+  @Input() salesTags = '';
+  @Input() attendancePay: number | null = null;
+  @Input() showTotalPay = false;
+  get totalPay(): number | null {
+    return this.attendancePay === null || !Number.isFinite(this.attendancePay) ? null
+      : (Math.round(this.attendancePay * 100) + Math.round(this.totals.commission * 100)) / 100;
+  }
   private readonly source = inject(EMPLOYEE_SALES_SOURCE);
   private request?: Subscription;
   period = currentSalesMonth();
@@ -54,7 +75,9 @@ export class EmployeeSalesReportComponent implements OnChanges, OnDestroy {
   loading = false;
   error = '';
 
-  ngOnChanges(): void { this.load(); }
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['employeeId'] || changes['salesTags']) this.load();
+  }
 
   load(): void {
     this.request?.unsubscribe();

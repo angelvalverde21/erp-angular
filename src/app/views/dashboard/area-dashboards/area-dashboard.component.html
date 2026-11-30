@@ -5,12 +5,14 @@
   @if (loading && !report) { <div class="dash-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Preparando tu dashboard…</div> }
   @else if (error && !report) { <div class="dash-empty" role="alert"><strong>{{ error }}</strong><button type="button" class="dash-refresh mt-3" (click)="refresh()">Reintentar</button></div> }
   @else if (report) {
+    @if (report.area === 'ceo' && report.employee_payroll) {
+      <app-employee-payroll [summary]="report.employee_payroll" [store]="base.store || ''"></app-employee-payroll>
+    }
     <div class="dash-report-meta"><span><i class="fa-solid fa-store" aria-hidden="true"></i>{{ report.store.name }}</span><span>{{ report.range.from | date:'dd/MM/yyyy' }} — {{ report.range.to | date:'dd/MM/yyyy' }}</span><span>Actualizado {{ report.updated_at | date:'HH:mm':'-0500' }} · Lima</span></div>
     @if (error) { <div class="dash-refresh-warning" role="alert">{{ error }} Se conserva la última actualización.<button type="button" class="dash-refresh" (click)="refresh()">Reintentar</button></div> }
     @if (report.area === 'ceo') {
       <p class="dash-data-note mb-3"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Actualización automática cada 60 segundos mientras esta pestaña esté visible.</p>
       @if (report.production_progress) { <app-production-progress [limit]="productionLimit" [loading]="loading" (limitChanged)="changeProductionLimit($event)" [summary]="report.production_progress" [store]="base.store || ''"></app-production-progress> }
-      @if (report.employee_payroll) { <app-employee-payroll [summary]="report.employee_payroll" [store]="base.store || ''"></app-employee-payroll> }
       @if (report.delivery_overview) { <app-delivery-overview [summary]="report.delivery_overview" [store]="base.store || ''"></app-delivery-overview> }
     }
     @for (section of report.sections; track section.key) {

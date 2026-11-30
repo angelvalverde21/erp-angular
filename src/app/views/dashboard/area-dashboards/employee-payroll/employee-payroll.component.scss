@@ -10,7 +10,7 @@ p { margin: 0 0 .25rem; font-size: .82rem; }
   strong { display: block; margin: .25rem 0; font-size: 1.9rem; font-weight: 750; color: #17633f; font-variant-numeric: tabular-nums; }
 }
 .payroll-partial { background: #fff8eb; border-color: #ecd29c; strong, span { color: #895b15; } }
-.payroll-warning { display: flex; gap: .6rem; margin: 0 1.5rem 1rem; padding: .75rem 1rem; border-radius: 8px; background: #fff8eb; color: #895b15; font-size: .8rem; }
+.payroll-pending-count { display: block; margin-top: .35rem; color: #895b15; }
 .payroll-table { width: 100%; border-collapse: collapse;
   th { background: #f6f8fc; color: #7b879c; font-size: .69rem; font-weight: 650; }
   th, td { padding: .85rem 1.25rem; border-top: 1px solid #e5eaf2; }
@@ -25,7 +25,7 @@ p { margin: 0 0 .25rem; font-size: .82rem; }
 }
 .payroll-mode { font-size: .7rem; padding: .3rem .5rem; border-radius: 6px; background: #f1f4fa; white-space: nowrap; color: #536a89; }
 .full-pay { background: #edf8f2; color: #28714e; }
-.payroll-pending { color: #956200; text-align: right; i { margin-right: .5rem; } }
+.payroll-pending { display: block; margin-top: .35rem; color: #956200; font-size: .72rem; i { margin-right: .35rem; } }
 .payroll-empty { text-align: center; padding: 1.5rem; color: #7b879c; }
 .payroll-note { display: flex; gap: .5rem; padding: 1rem 1.5rem; font-size: .74rem; color: #7b879c; border-top: 1px solid #e5eaf2; }
 @media(max-width: 575.98px) { .payroll-heading { padding: 1rem; } .payroll-total { width: 100%; min-width: 0; } }

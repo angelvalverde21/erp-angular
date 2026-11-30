@@ -246,6 +246,21 @@ describe('Independent employees and attendances', () => {
     expect(fixture.componentInstance.periodPay).toBeNull();
   });
 
+  it('pays a quarter of the registered salary per fortnight for part-time employees', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: NgbModal, useValue: {} }] });
+    const fixture = TestBed.createComponent(AttendanceIndexComponent);
+    fixture.componentRef.setInput('employee', { ...employee, type: 'partime', salary: 1200 });
+    fixture.componentRef.setInput('attendances', [{ date: '2026-11-30', employee_id: 3, salary_day: 20, salary_extra: 0, paid_minutes: 240 }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.periodPay).toEqual({ base: 300, discounts: 0, extras: 0, net: 300 });
+    fixture.componentRef.setInput('attendances', [{ date: '2026-11-30', employee_id: 3, salary_day: 20, salary_extra: -20, missing: true }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.periodPay).toEqual({ base: 300, discounts: 20, extras: 0, net: 280 });
+    fixture.componentRef.setInput('employee', { ...employee, type: 'partime', salary: 1200, payroll_uses_attendance: false });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.periodPay).toEqual({ base: 300, discounts: 0, extras: 0, net: 300 });
+  });
+
   it('keeps a salary of 1650 at a fortnight base of 825 regardless of the number of computed days', () => {
     TestBed.configureTestingModule({ providers: [{ provide: NgbModal, useValue: {} }] });
     const fixture = TestBed.createComponent(AttendanceIndexComponent);
@@ -290,13 +305,41 @@ describe('Independent employees and attendances', () => {
     service.ordersSearch.and.returnValue(of({ items: [] }));
     fixture.componentInstance.employee = { ...employee, tag_sales: 'JENNIFER' };
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.fortnight-card:last-of-type + app-employee-sales-report')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.fortnight-card + app-employee-sales-report')).not.toBeNull();
     expect(service.ordersSearch).toHaveBeenCalledWith(3, currentSalesMonth());
   });
 
   it('calculates month to date in Lima, including the UTC month boundary', () => {
     expect(currentSalesMonth(new Date('2026-12-01T03:00:00Z'))).toEqual({ start_date: '2026-11-01', end_date: '2026-11-30' });
     expect(currentSalesMonth(new Date('2027-01-01T12:00:00Z'))).toEqual({ start_date: '2027-01-01', end_date: '2027-01-01' });
+  });
+
+  it('places sales after the current fortnight and shows the combined payment only to the CEO at month end for sales staff', () => {
+    const seller = { ...employee, roles: ['sales'], tag_sales: 'JENNIFER, VENTA JENNIFER', type: 'partime', salary: 1200 };
+    const period = { id: '2026-11-16', label: 'Segunda quincena', start_date: '2026-11-16', end_date: '2026-11-30', computed_through: '2026-11-30', is_current: true,
+      worked_minutes: 240, attendances: [{ date: '2026-11-30', employee_id: 3, salary_extra: -11.42, paid_minutes: 240 }] };
+    service.laborSummary.and.returnValue(of({ data: { employee: seller, is_month_end: true, periods: [period, { ...period, id: '2026-11-01', is_current: false }] } }));
+    service.ordersSearch.and.returnValue(of({ items: [{ id: '1', name: '#1001', totalPriceSet: { shopMoney: { amount: '2112.10' } }, totalShippingPriceSet: { shopMoney: { amount: '75' } } }] }));
+    TestBed.configureTestingModule({ providers: [{ provide: ActivatedRoute, useValue: { parent: { params: of({ employee_id: '3' }) } } }] });
+    const fixture = TestBed.createComponent(EmployeeSalaryIndexComponent);
+    fixture.detectChanges();
+    const report = fixture.nativeElement.querySelector('app-employee-sales-report');
+    expect(report.previousElementSibling.classList.contains('fortnight-card')).toBeTrue();
+    expect(report.nextElementSibling.classList.contains('fortnight-card')).toBeTrue();
+    expect(fixture.nativeElement.querySelectorAll('app-employee-sales-report').length).toBe(1);
+    const total = () => fixture.nativeElement.querySelector('[aria-label="Pago total de fin de mes"]');
+    expect(total().textContent).toContain('288.58');
+    expect(total().textContent).toContain('40.74');
+    expect(total().textContent).toContain('329.32');
+    localStorage.setItem('user', JSON.stringify({ roles: ['sales'] }));
+    fixture.detectChanges(); expect(total()).toBeNull();
+    localStorage.setItem('user', JSON.stringify({ roles: ['ceo'] }));
+    fixture.componentInstance.isMonthEnd = false;
+    fixture.detectChanges(); expect(total()).toBeNull();
+    fixture.componentInstance.isMonthEnd = true;
+    fixture.componentInstance.employee = { ...seller, roles: ['marketing'] };
+    fixture.detectChanges(); expect(total()).toBeNull();
+    expect(service.ordersSearch).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes Shopify totals and computes two percent after excluding shipping', () => {

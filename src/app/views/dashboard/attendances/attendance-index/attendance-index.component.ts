@@ -4,6 +4,7 @@ import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { AttendanceEditComponent } from '../attendance-edit/attendance-edit.component';
 import { AttendanceJustificationComponent } from '../attendance-justification/attendance-justification.component';
 import { dashboardRoles, MANAGEMENT_ROLES } from '../../area-dashboards/dashboard.model';
+import { attendancePeriodPay } from './attendance-pay.model';
 
 @Component({
   selector: 'app-attendance-index',
@@ -37,20 +38,7 @@ export class AttendanceIndexComponent {
   }
 
   get periodPay(): { base: number; discounts: number; extras: number; net: number } | null {
-    const salary = this.employee?.salary;
-    if (this.employee?.status === false || this.rows.some(row => row.calculation_excluded)
-      || salary == null || !Number.isFinite(Number(salary)) || Number(salary) < 0) return null;
-    const base = Math.round(Math.round(Number(salary) * 100) / 2);
-    if (this.attendanceIndependentPay) return { base: base / 100, discounts: 0, extras: 0, net: base / 100 };
-    if (!this.rows.length || this.rows.some(row => row.salary_extra == null)) return null;
-    let discounts = 0, extras = 0;
-    for (const row of this.rows) {
-      const adjustment = Math.round(Number(row.salary_extra) * 100);
-      if (!Number.isFinite(adjustment)) return null;
-      discounts += Math.max(0, -adjustment);
-      extras += Math.max(0, adjustment);
-    }
-    return { base: base / 100, discounts: discounts / 100, extras: extras / 100, net: (base - discounts + extras) / 100 };
+    return attendancePeriodPay(this.employee, this.rows);
   }
 
   constructor(private modalService: NgbModal) {}
